@@ -1,6 +1,771 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "雅迪 5 寸" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea 5-inch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪 5 寸"
+          }
+        }
+      }
+    },
+    "雅迪" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪"
+          }
+        }
+      }
+    },
+    "雅迪仪表连接" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea dashboard connection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪仪表连接"
+          }
+        }
+      }
+    },
+    "让 iPhone 加入雅迪仪表 Wi-Fi，在仪表上进入投屏界面后启动 CarPlay。启动前请先在后台关闭车厂官方 App，它和本应用会抢同一条 TCP 8888 通道。画面按铺满整块面板发送，可在设置里用滑块微调缩放与上下位置；车把按键可在设置里映射成翻页、确认和返回。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join the Yadea dashboard Wi-Fi with the iPhone, open projection on the dashboard, then start CarPlay. Close the manufacturer app first: it competes for the same TCP 8888 channel. The picture fills the whole panel; sliders in settings fine-tune zoom and vertical position, and handlebar keys can be mapped to paging, confirm and back."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 iPhone 加入雅迪仪表 Wi-Fi，在仪表上进入投屏界面后启动 CarPlay。启动前请先在后台关闭车厂官方 App，它和本应用会抢同一条 TCP 8888 通道。画面按铺满整块面板发送，可在设置里用滑块微调缩放与上下位置；车把按键可在设置里映射成翻页、确认和返回。"
+          }
+        }
+      }
+    },
+    "如 1A 01" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. 1A 01"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如 1A 01"
+          }
+        }
+      }
+    },
+    "让 iPhone 加入仪表 Wi-Fi，在仪表上打开投屏后启动 CarPlay。留空 IP 时自动取同网段网关 .1；仪表只认自己的地址时请手动填写。启动前请在后台关闭车厂官方 App，它会和本应用抢同一条 TCP 8888 通道。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join the dashboard Wi-Fi, open projection on the dashboard, then start CarPlay. Leave IP blank to use the subnet gateway .1; enter the real address if the dashboard only accepts its own. Close the manufacturer app first: it competes for the same TCP 8888 channel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 iPhone 加入仪表 Wi-Fi，在仪表上打开投屏后启动 CarPlay。留空 IP 时自动取同网段网关 .1；仪表只认自己的地址时请手动填写。启动前请在后台关闭车厂官方 App，它会和本应用抢同一条 TCP 8888 通道。"
+          }
+        }
+      }
+    },
+    "留空自动取网关 .1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blank = auto gateway .1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留空自动取网关 .1"
+          }
+        }
+      }
+    },
+    "投屏规格" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projection format"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投屏规格"
+          }
+        }
+      }
+    },
+    "按键怎么填" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to map keys"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按键怎么填"
+          }
+        }
+      }
+    },
+    "投屏时按一下车把按键，日志里会出现「仪表上行 1A 01 00」这样的十六进制串，把它填进下面「仪表按键」对应动作，改完立即生效。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a handlebar key while projecting. The log shows an uplink hex string like 1A 01 00; paste it into the matching action below and it takes effect immediately."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投屏时按一下车把按键，日志里会出现「仪表上行 1A 01 00」这样的十六进制串，把它填进下面「仪表按键」对应动作，改完立即生效。"
+          }
+        }
+      }
+    },
+    "铺满全屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill the whole panel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "铺满全屏"
+          }
+        }
+      }
+    },
+    "100% 是刚好铺满整块面板（等比填充后居中裁掉溢出）。画面被裁掉重要内容就调小，想更满就调大；上下位置用于把裁切偏上或偏下。拖动即时生效。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100% exactly fills the panel after aspect-fill and centre cropping. Lower the value if important content is cut off, raise it for a tighter crop; vertical position shifts the crop up or down. Changes apply on the next frame."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100% 是刚好铺满整块面板（等比填充后居中裁掉溢出）。画面被裁掉重要内容就调小，想更满就调大；上下位置用于把裁切偏上或偏下。拖动即时生效。"
+          }
+        }
+      }
+    },
+    "画面缩放" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面缩放"
+          }
+        }
+      }
+    },
+    "上下位置" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical position"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下位置"
+          }
+        }
+      }
+    },
+    "仪表按键（可选）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashboard keys (optional)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仪表按键（可选）"
+          }
+        }
+      }
+    },
+    "不填则不响应仪表按键。十六进制格式，可写 1A 01 00、0x1a,0x01 或 1a0100。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave blank to ignore dashboard keys. Hex format: 1A 01 00, 0x1a,0x01 or 1a0100."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不填则不响应仪表按键。十六进制格式，可写 1A 01 00、0x1a,0x01 或 1a0100。"
+          }
+        }
+      }
+    },
+    "蓝牙按键诊断" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth key diagnostics"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键诊断"
+          }
+        }
+      }
+    },
+    "居中" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "居中"
+          }
+        }
+      }
+    },
+    "偏上 {1}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up {1}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偏上 {1}"
+          }
+        }
+      }
+    },
+    "偏下 {1}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Down {1}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偏下 {1}"
+          }
+        }
+      }
+    },
+    "正在连接雅迪仪表…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to Yadea dashboard…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接雅迪仪表…"
+          }
+        }
+      }
+    },
+    "请输入雅迪仪表真实的 IPv4 地址，留空则自动取网关 .1。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the real Yadea dashboard IPv4 address, or leave blank to use gateway .1."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入雅迪仪表真实的 IPv4 地址，留空则自动取网关 .1。"
+          }
+        }
+      }
+    },
+    "雅迪画面缩放或上下偏移超出范围。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea zoom or vertical offset is out of range."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪画面缩放或上下偏移超出范围。"
+          }
+        }
+      }
+    },
+    "雅迪解码恢复" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea decode recovery"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪解码恢复"
+          }
+        }
+      }
+    },
+    "雅迪：无法推断仪表地址，请在输出设置里填写仪表 IP。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea: cannot infer the dashboard address; enter its IP in output settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪：无法推断仪表地址，请在输出设置里填写仪表 IP。"
+          }
+        }
+      }
+    },
+    "等待启动 CarPlay · 仪表 IP：{1} · 缩放 {2}%" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for CarPlay · dashboard IP: {1} · zoom {2}%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待启动 CarPlay · 仪表 IP：{1} · 缩放 {2}%"
+          }
+        }
+      }
+    },
+    "自动取网关 .1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto gateway .1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动取网关 .1"
+          }
+        }
+      }
+    },
+    "拨轮向上" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wheel up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拨轮向上"
+          }
+        }
+      }
+    },
+    "拨轮向下" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wheel down"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拨轮向下"
+          }
+        }
+      }
+    },
+    "上一页（左滑）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous page (swipe left)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一页（左滑）"
+          }
+        }
+      }
+    },
+    "下一页（右滑）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next page (swipe right)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一页（右滑）"
+          }
+        }
+      }
+    },
+    "确认" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：开始扫描附近设备；投屏时按下车把按键，若这里出现新行说明按键走蓝牙。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: scanning nearby devices. Press a handlebar key while projecting; a new line here means keys travel over Bluetooth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：开始扫描附近设备；投屏时按下车把按键，若这里出现新行说明按键走蓝牙。"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：App 没有蓝牙权限，请到系统设置里允许。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: Bluetooth permission denied. Allow it in system settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：App 没有蓝牙权限，请到系统设置里允许。"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：系统蓝牙未打开。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: system Bluetooth is off."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：系统蓝牙未打开。"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：本机不支持蓝牙。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: Bluetooth is not supported on this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：本机不支持蓝牙。"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：发现 {1} · 信号 {2} · 广播服务 {3}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: found {1} · RSSI {2} · services {3}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：发现 {1} · 信号 {2} · 广播服务 {3}"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：已连接 {1}，读取服务…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: connected to {1}, discovering services…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：已连接 {1}，读取服务…"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：连接 {1} 失败：{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: failed to connect {1}: {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：连接 {1} 失败：{2}"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：{1} 已断开：{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: {1} disconnected: {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：{1} 已断开：{2}"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：{1} 没有可读服务。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: {1} has no readable services."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：{1} 没有可读服务。"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：服务 {1} 没有特征值。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: service {1} has no characteristics."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：服务 {1} 没有特征值。"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：订阅通知 {1} / {2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: subscribed {1} / {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：订阅通知 {1} / {2}"
+          }
+        }
+      }
+    },
+    "蓝牙诊断：订阅失败 {1}：{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE diagnostics: subscription failed {1}: {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙诊断：订阅失败 {1}：{2}"
+          }
+        }
+      }
+    },
+    "蓝牙按键数据 {1}（{2}）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE key data {1} ({2})"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键数据 {1}（{2}）"
+          }
+        }
+      }
+    },
     "\n下次启动：{1}×{2} · {3} FPS · {4}" : {
       "extractionState" : "manual",
       "localizations" : {

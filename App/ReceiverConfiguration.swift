@@ -45,6 +45,15 @@ struct ReceiverConfiguration {
     var motorcycleBluetoothID: UUID?
     var ninebotAddress: String?
     var ninebotMode: NinebotOutput.Mode = .fiveInch
+    /// 雅迪 5 寸：TCP 8888 控制 + UDP 8889 图片（JPEG 分片），与九号 H.264 输出完全独立。
+    /// 空串表示启用输出，并在连接时自动取仪表热点网关 .1。
+    var yadeaAddress: String?
+    /// 仪表物理按键 → CarPlay 动作的十六进制映射，键为 YadeaKeyAction.rawValue。
+    var yadeaKeyMap: [String: String] = [:]
+    var yadeaScalePercent = 100
+    var yadeaVerticalPercent = 0
+    /// 可选的蓝牙按键诊断扫描，默认关闭（会连接附近 BLE 设备）。
+    var yadeaBLEEnabled = false
     var tailingAddress: String?
     var tailingPhoneInfo: TailingPhoneInfo?
     var carLinkRelayAddress: String?
@@ -197,6 +206,19 @@ struct ReceiverConfiguration {
                   !ninebotAddress.hasPrefix("169.254."), UInt32(bigEndian: target.s_addr) < 0xe0000000 else {
                 throw ConfigurationError(CWL("请输入有效的九号仪表 IPv4 地址，与本机 IP 不同。"))
             }
+        }
+        if let yadeaAddress, !yadeaAddress.isEmpty {
+            var target = in_addr()
+            guard inet_pton(AF_INET, yadeaAddress, &target) == 1, yadeaAddress != address,
+                  !yadeaAddress.hasPrefix("127."), !yadeaAddress.hasPrefix("0."),
+                  !yadeaAddress.hasPrefix("169.254."), UInt32(bigEndian: target.s_addr) < 0xe0000000,
+                  !yadeaAddress.hasSuffix(".0"), !yadeaAddress.hasSuffix(".255") else {
+                throw ConfigurationError(CWL("请输入雅迪仪表真实的 IPv4 地址，留空则自动取网关 .1。"))
+            }
+        }
+        guard YadeaFraming.scaleRange.contains(yadeaScalePercent),
+              YadeaFraming.verticalRange.contains(yadeaVerticalPercent) else {
+            throw ConfigurationError(CWL("雅迪画面缩放或上下偏移超出范围。"))
         }
         if let tailingAddress {
             var target = in_addr()

@@ -1,0 +1,70 @@
+# 在 GitHub 的 macOS runner 上做真正的 iOS 编译（自带 Xcode + iPhoneOS SDK）。
+# 手动触发：Actions -> iOS unsigned build -> Run workflow。
+# 产物：未签名 IPA（artifact 名 CarWithin-unsigned-ipa），可下载后自行重签名侧载。
+name: iOS unsigned build
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Build configuration'
+        required: false
+        default: 'Release'
+        type: choice
+        options: [Release, Debug]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          test -n "$XCODE" || { echo "::error::No Xcode.app found on runner"; exit 1; }
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Generate Xcode project
+        run: python3 Tools/generate_project.py
+
+      - name: Build (unsigned, arm64, iphoneos)
+        run: |
+          xcodebuild -project TDSCarKit.xcodeproj \
+            -scheme TDSCarKit \
+            -configuration "${{ inputs.configuration || 'Release' }}" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build/source \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          CONFIG="${{ inputs.configuration || 'Release' }}"
+          APP=$(find "build/source/Build/Products/${CONFIG}-iphoneos" -type d -name 'TDSCarKit.app' -print -quit)
+          test -n "$APP" || { echo "::error::TDSCarKit.app not found"; exit 1; }
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' App/Info.plist)
+          BUILD_NO=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' App/Info.plist)
+          IPA="$PWD/build/CarWithin-${VERSION}-${BUILD_NO}-unsigned.ipa"
+          STAGE=$(mktemp -d)
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/"
+          (cd "$STAGE" && zip -qry "$IPA" Payload)
+          unzip -l "$IPA" | grep -E 'Payload/TDSCarKit.app/(TDSCarKit|Info.plist)' | head -5
+          echo "IPA=$IPA" >> "$GITHUB_ENV"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-unsigned-ipa
+          path: build/*.ipa
+          if-no-files-found: error
+          retention-days: 14

@@ -61,6 +61,10 @@ final class NativeReceiver {
     var onZeehoState: ((String) -> Void)?
     private let ninebot = NinebotOutput()
     var onNinebotState: ((String) -> Void)?
+    /// 雅迪 5 寸：独立的 JPEG/UDP 输出，不走九号 H.264 管线。
+    private let yadea = YadeaOutput()
+    private let yadeaBLE = YadeaBLEScanner()
+    var onYadeaState: ((String) -> Void)?
     var onMotorcycleState: ((String) -> Void)?
     private let motorcycle = MotorcycleOutput(name: "motorcycle")
     private let motorcyclePXC = CfmotoOutput(name: "motorcycle-pxc")
@@ -185,6 +189,23 @@ final class NativeReceiver {
                     onState: { [weak self] in self?.onNinebotState?($0) },
                     onLog: { [weak self] in self?.log($0) },
                     requestKeyframe: { [weak self] in self?.requestKeyFrame(reason: CWL("九号解码恢复")) })
+            }
+            if let raw = configuration.yadeaAddress {
+                // 留空表示仪表热点网关（一般是 .1）；填了就用填写的地址。
+                let target = raw.isEmpty ? (PxcConnection.gateway(for: configuration.address) ?? "") : raw
+                if !target.isEmpty {
+                    self.yadea.start(localAddress: configuration.address, targetAddress: target,
+                        keyMap: YadeaKeyMap(raw: configuration.yadeaKeyMap),
+                        framing: YadeaFraming(scalePercent: configuration.yadeaScalePercent,
+                                              verticalPercent: configuration.yadeaVerticalPercent),
+                        onState: { [weak self] in self?.onYadeaState?($0) },
+                        onLog: { [weak self] in self?.log($0) },
+                        onKey: { [weak self] in self?.handleYadeaKey($0) },
+                        requestKeyframe: { [weak self] in self?.requestKeyFrame(reason: CWL("雅迪解码恢复")) })
+                    if configuration.yadeaBLEEnabled { self.yadeaBLE.start { [weak self] in self?.log($0) } }
+                } else {
+                    self.log(CWL("雅迪：无法推断仪表地址，请在输出设置里填写仪表 IP。"))
+                }
             }
             if let target = configuration.tailingAddress {
                 self.tailing.onLog = { [weak self] in self?.log($0) }
@@ -330,6 +351,47 @@ final class NativeReceiver {
             self.activeMedia?.touch(contacts)
         }
     }
+    /// 雅迪仪表按键 → CarPlay 动作。回调来自投屏线程，统一切到接收队列执行。
+    private func handleYadeaKey(_ action: YadeaKeyAction) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            switch action {
+            case .up: self.press(.knobPrevious)
+            case .down: self.press(.knobNext)
+            case .left: self.slidePage(-1)
+            case .right: self.slidePage(1)
+            case .select: self.press(.select)
+            case .back: self.press(.back)
+            case .home: self.press(.home)
+            }
+        }
+    }
+    /// 用合成触摸把 CarPlay 页面横滑一屏：负值上一页，正值下一页。
+    private func slidePage(_ direction: Int) {
+        let source = "yadea-keys"
+        let steps = 8
+        let interval = 0.022
+        let fromX = direction > 0 ? 0.84 : 0.16
+        let toX = direction > 0 ? 0.16 : 0.84
+        touches(source: source, [TouchPoint(id: 0, x: fromX, y: 0.5)])
+        for step in 1...steps {
+            queue.asyncAfter(deadline: .now() + interval * Double(step)) { [weak self] in
+                guard let self else { return }
+                let t = Double(step) / Double(steps)
+                self.touches(source: source, [TouchPoint(id: 0, x: fromX + (toX - fromX) * t, y: 0.5)])
+            }
+        }
+        queue.asyncAfter(deadline: .now() + interval * Double(steps + 1)) { [weak self] in
+            self?.touches(source: source, [])
+        }
+    }
+    /// 设置页拖动滑块时实时更新铺满比例，下一次编码立即生效。
+    func updateYadeaFraming(scalePercent: Int, verticalPercent: Int) {
+        queue.async { [weak self] in
+            self?.yadea.updateFraming(YadeaFraming(scalePercent: scalePercent, verticalPercent: verticalPercent))
+        }
+    }
+
     func press(_ control: CarPlayControl) {
         queue.async { [weak self] in
             guard let self, let media = self.activeMedia else { self?.log(CWL("CarPlay 尚未连接，无法发送「{1}」", [String(describing: control.title)])); return }
@@ -401,6 +463,8 @@ final class NativeReceiver {
         zeeho.stop()
         zeeho62.stop()
         ninebot.stop()
+        yadea.stop()
+        yadeaBLE.stop()
         motorcycle.stop()
         motorcyclePXC.stop()
         cfmoto5.stop()
@@ -504,6 +568,7 @@ final class NativeReceiver {
                         else { self.zeeho.append(data, codec: codec, keyframe: keyframe) }
                     }
                     if configuration.ninebotAddress != nil { self.ninebot.append(data, codec: codec, keyframe: keyframe) }
+                    if configuration.yadeaAddress != nil { self.yadea.append(data, codec: codec, keyframe: keyframe) }
                     if let profile = configuration.motorcycleProfile {
                         if profile.transport == .easyConn { self.motorcyclePXC.append(data, codec: codec, keyframe: keyframe) }
                         else { self.motorcycle.append(data, codec: codec, keyframe: keyframe) }

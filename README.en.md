@@ -141,6 +141,16 @@ Video and recovery after locking the iPhone have been confirmed on one instrumen
 
 Join the dashboard Wi-Fi on the iPhone, select the corresponding CFMOTO output, enable dashboard projection and start CarPlay. Set the dashboard address in Output settings. Leaving it blank tries `.1` on the local subnet; this is a guess, not a discovered DHCP gateway. Enter the real address if it fails. A separate PXC session uses TCP 10920/10921/10922 and probe port 10930, with negotiated, aligned video dimensions. Audio and controls remain on the iPhone or its Bluetooth device. The maintainer has no CFMOTO dashboard, so connection, video and background behavior need hardware testing.
 
+### Yadea 5-inch dashboard
+
+Based on the road-tested protocol implementation in [CarWithin-Yadea](https://github.com/diudiuaa/CarWithin-Yadea), cross-checked against the Android rebuild [yadea-screen-helper](https://github.com/ydl52/yadea-screen-helper). Yadea uses a **completely different link from Ninebot**: a **TCP 8888 control channel plus a UDP 8889 image channel carrying frame-by-frame JPEG split into 1434-byte chunks**, not an H.264 video stream. Defaults are 800x480 at 10 FPS; size and frame rate are negotiated by the dashboard's `0x20` response.
+
+Join the dashboard Wi-Fi hotspot (named like `AP YD...`) on the iPhone, **fully quit the YADEA Smart app first** (it occupies TCP 8888), select "Yadea 5-inch" under Current output, verify the dashboard IP in Output settings (blank uses the subnet gateway `.1`; the Android build commonly uses `192.168.7.1`), open projection on the dashboard, then start local CarPlay. The picture fills the whole panel by default; the Zoom and Vertical position sliders fine-tune it live. Handlebar keys can be mapped to paging, select and back by pasting the hex string printed in the log into "Dashboard keys (optional)". The "Bluetooth key diagnostics" switch is off by default and only helps determine whether keys travel over BLE.
+
+Audio stays on the iPhone or Bluetooth and touch is handled on the phone. Frame layout, command bytes, CRC16, chunk format, verification scope and known differences are documented in [Yadea 5-inch adaptation](docs/雅迪5寸屏适配-20261128.md).
+
+**Verification scope**: 80 protocol unit checks, syntax parsing of every changed Swift file, and output-number/wiring static checks all pass; the upstream implementation reports a successful real-device handshake and picture. This machine has no iOS SDK or XCTest, so **no full iOS build or on-vehicle retest was performed**; other firmware, 6/7-inch panels and the device-password path still need road testing.
+
 ### ANT BMS battery cards
 
 Enable reading under Settings → Battery & BMS and explicitly select the Bluetooth device. The feature is off by default and only queries telemetry; it does not change battery parameters. Configure fields, position, size and transparency for charge level, voltage, current, power, temperature and cell-voltage spread. Old values are hidden after five seconds without valid new data.

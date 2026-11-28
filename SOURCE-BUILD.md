@@ -20,3 +20,34 @@ English: use the same source revision and bundled resources. Run the commands ab
 The combined distribution is AGPL-3.0-only. See `LICENSE`, `THIRD_PARTY_NOTICES.txt`, `LICENSES`, `ThirdParty`, `App/KCP-LICENSE.txt` and `App/ANTBMS-LICENSE.txt`.
 
 Public unsigned builds must specify PRODUCT_BUNDLE_IDENTIFIER=com.hanlinzhou.SameDeviceCarPlayPoC. The maintainer device build uses com.xmz28.SameDeviceCarPlayPoC independently; App/Info.plist remains the sole version source.
+
+## 一键编译与验证脚本
+
+**真正产出 iOS 二进制**（需要完整 Xcode + iPhoneOS SDK）：
+
+```sh
+bash Tools/build_ios.sh
+# 默认输出 build/CarWithin-<版本>-<构建号>-unsigned.ipa
+# 可用 OUTPUT=...、OUTDIR=...、DERIVED_DATA=...、TDS_BUNDLE_IDENTIFIER=... 覆盖
+```
+
+脚本会检查 `xcode-select -p` 是否指向 Xcode.app（CommandLineTools 会直接报错退出）、重新运行 `generate_project.py`、`xcodebuild ... -sdk iphoneos CODE_SIGNING_ALLOWED=NO`，并把 `TDSCarKit.app` 打包成未签名 IPA。产出的 IPA 需自行重签名侧载；实机 CarPlay 还需有效的配件认证身份。
+
+**云端编译**：`.github/workflows/ios-build.yml` 在 `macos-15` runner 上手动触发（Actions → iOS unsigned build → Run workflow），自动选择最新 Xcode、重新生成工程、编译并上传未签名 IPA artifact，适合没有本地 Mac/Xcode 的情况。
+
+**无 Xcode 环境下的编译级验证**：
+
+```sh
+bash Tools/verify_compile.sh
+```
+
+覆盖范围与边界（这不是 iOS 编译，**不产出 iOS 二进制**）：
+
+| 项目 | 结果 |
+|---|---|
+| `swift build --disable-sandbox` | 从零编译 `TDSCarKitCore` 全部 60 个源文件，产出 Swift 模块与目标文件 |
+| `swiftc -typecheck` | 119 个非 UIKit 源码跨文件完整类型检查（含 ObjC bridging header、`-disable-availability-checking` 绕过 macOS 上被标记 unavailable 的 iOS 音频 API），零错误 |
+| `swiftc -parse` | 13 个依赖 UIKit / SwiftUI / AVKit / PhotosUI / NetworkExtension 的 UI 文件语法解析 |
+| `Tools/test_yadea_protocol.sh` | 雅迪协议 80 项单元测试与接线静态检查 |
+
+CommandLineTools 只有 `MacOSX.sdk`，缺少 `iPhoneOS.sdk`、UIKit 与 iOS 版 Swift 标准库，因此 `xcodebuild -sdk iphoneos` 和 `swiftc -target arm64-apple-ios16.0` 都无法执行（后者报 `unable to load standard library for target`）。UI 层在本机只能做语法解析，完整类型检查与链接必须在装有 Xcode 的环境下完成。
