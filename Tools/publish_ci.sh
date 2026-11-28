@@ -111,11 +111,9 @@ case "$DISPATCH_CODE" in
     ;;
   404)
     echo "  ⚠️ HTTP 404：${DISPATCH_BODY}"
-    echo "     workflow 未在默认分支注册，GitHub 的 workflow_dispatch 找不到它。"
-    echo "     本仓库已在 ios-build.yml 配置 on: push，向 ${BRANCH} 推送新提交即可触发编译（推荐，不动仓库设置）。"
-    echo "     若 push 事件仍未触发，可选：把 fork 默认分支临时切到 ${BRANCH}，或在 main 追加一份 ios-build.yml。"
-    echo "     另外请确认 https://github.com/${OWNER}/${REPO}/settings/actions 已允许 Actions。"
-    exit 1
+    echo "     workflow 未在默认分支注册，workflow_dispatch 不可用。"
+    echo "     本仓库的 ios-build.yml 已配置 on: push，本次推送应已自动触发编译，下面直接检查 run。"
+    echo "     若未触发，可选：把 fork 默认分支临时切到 ${BRANCH}，或在 main 追加一份 ios-build.yml。"
     ;;
   *)
     echo "  ⚠️ HTTP $DISPATCH_CODE: ${DISPATCH_BODY}"
