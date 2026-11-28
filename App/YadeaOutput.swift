@@ -3,24 +3,33 @@ import Darwin
 import Foundation
 import ImageIO
 
-/// 铺满仪表投屏画面区的取景参数。
+/// 6 寸雅迪仪表（白鲨 2 代 / 艾莲电自）的取景参数。
 ///
-/// 5 寸仪表物理面板是 800×480，上下各 40px 由仪表固件绘制状态栏与信息条，
-/// 留给投屏的画面区是 800×400（见 yadea-screen-helper 的 usage.txt；
-/// 0x20 回报的 384 只是仪表内部可投区度量，不作出图高度）。
-/// 按「等比铺满 + 居中裁切」送 800×400，再用这两个值微调：
-/// 缩放决定画面放多大，偏移决定裁掉的上边多还是下边多。
+/// 物理面板 1280×720（16:9），`0x20` 回报的投屏画布为 960×400（2.4:1），
+/// 四边还有仪表固件绘制的 HUD（顶部状态栏、底部里程电量条、左右竖排图标带）。
+/// 扣掉 HUD 后的中央可见区约为 2:1，即官方推荐的投屏比例。
+///
+/// 画面按「等比完整」缩放，绝不拉伸变形、绝不裁掉图标；四周留出的黑边正好
+/// 落在 HUD 覆盖区。三档画布、适配方式与安全留白都可在运行时切换，无需重编译。
 struct YadeaFraming: Equatable {
-    /// 100 = 刚好铺满目标框；< 100 画面缩小（四周留黑）；> 100 further 放大（裁掉更多）。
+    /// 100 = 按当前适配方式的基准；< 100 继续缩小，> 100 放大（contain 下放大仍不裁切安全框外内容）。
     var scalePercent: Int = 100
     /// -100 贴顶、0 居中、100 贴底。
     var verticalPercent: Int = 0
+    /// 出图画布预设。默认取仪表 0x20 回报（实测 960×400），协议兼容最稳；
+    /// 2:1 与 16:9 两档作为实机对比档位保留，可在设置里实时切换。
+    var canvasMode: YadeaCanvasMode = .negotiated
+    /// 默认等比完整（不裁切），避免实拍里图标被切掉一半。
+    var fitMode: YadeaFitMode = .contain
+    /// 四边各让出的百分比，用于避开仪表 HUD 遮挡；实机默认 8%。
+    var safeInsetPercent: Int = 8
 
     static let scaleRange = 60...150
     static let verticalRange = -100...100
+    static let safeInsetRange = 0...25
 
     var scaleFactor: CGFloat { CGFloat(scalePercent) / 100 }
-    /// 0…1：0 保留顶部（裁底部），0.5 上下均分，1 保留底部（裁顶部）。
+    /// 0…1：0 偏一侧、0.5 居中、1 偏另一侧。
     var bias: CGFloat { CGFloat(verticalPercent + 100) / 200 }
 }
 
@@ -31,7 +40,7 @@ struct YadeaFraming: Equatable {
 ///
 /// 流程（对应 YuRong 的 MirrorEngine + FrameSender）：
 /// 1. 连接仪表 TCP 8888，发送 HEARTBEAT + NAV_START；
-/// 2. 等待 0x20 响应，解析仪表显示配置（分辨率/帧率，默认 800×480@10）；
+/// 2. 等待 0x20 响应，解析仪表显示配置（分辨率/帧率，兜底 960×400@10）；
 /// 3. 每秒发送心跳，同时按帧率取 CarPlay 画面 → JPEG 编码 → 分片走 UDP 8889；
 /// 4. 结束发送 NAV_END。
 final class YadeaOutput {
@@ -119,14 +128,11 @@ final class YadeaOutput {
         private var nextFrameAt = 0.0
         private var status = ""
 
-        /// 5 寸仪表投屏画面区高度：物理面板 800×480，上下各 40px 是仪表固化的
-        /// 状态栏 / 信息条（顶部蓝牙·时间·档位，底部里程·电量·小计里程），
-        /// 左右还有竖排状态图标带——这些 HUD 由仪表固件绘制，App 侧无法去掉。
-        /// 官方 Android helper 的 usage.txt 明确：5 寸按 800×400 出图，
-        /// 车机回报的 384 不影响，不会凭空多出上下黑边。
-        /// 早期版本误按 480 整高投送，仪表只能把画面等比缩小塞进 400 高画面区，
-        /// 左右空出约 66–80px 被侧栏占掉，看起来就是「中间一块、不是全屏」。
-        private let canvasHeight = 400
+        /// 出图画布完全由仪表 `0x20` 回报 + 用户所选比例档位决定，不再硬编码高度。
+        /// 实测回报 960×400；2:1 档换算为 960×480；16:9 档为物理 1280×720。
+        private var canvasSize: (width: Int, height: Int) {
+            YadeaProtocol.canvasSize(config: navConfig, mode: framing.canvasMode)
+        }
 
         private enum Phase { case connecting, negotiating, running, waiting }
         private var phase = Phase.connecting
@@ -300,7 +306,7 @@ final class YadeaOutput {
             case .negotiating:
                 drainIncoming()
                 if now - negotiatedAt > 4 {
-                    // 未收到 0x20，按默认 800×480@10 继续（YuRong 同款兜底）
+                    // 未收到 0x20，按实机兜底 960×400@10 继续（YuRong 同款兜底）
                     onLog("未收到 0x20 配置，使用默认 \(navConfig.summary)")
                     if !receivedAnyByte {
                         onLog("仪表一个字节都没回：通道可能被车厂官方 App 占着。屏幕若没有画面，请先关闭该 App 再启动")
@@ -462,7 +468,9 @@ final class YadeaOutput {
             nextFrameAt = now
             nextHeartbeat = now
             let zoom = framing.scalePercent == 100 ? "" : " · 缩放 \(framing.scalePercent)%"
-            report("正在投屏 · \(navConfig.width)×\(canvasHeight)（铺满画面区）· JPEG\(zoom)")
+            let size = canvasSize
+            let fit = framing.fitMode == .contain ? "等比完整" : "铺满裁切"
+            report("正在投屏 · \(size.width)×\(size.height)（\(fit) · 留白 \(framing.safeInsetPercent)%）· JPEG\(zoom)")
         }
 
         private func runFrameAndHeartbeat(now: Double) {
@@ -483,12 +491,10 @@ final class YadeaOutput {
             guard let latest, fresh || now - lastFrame >= 0.5 else { return }
             lastFrame = now
             fresh = false
-            // 按 5 寸仪表实际画面区 800×400 出图：宽度与仪表 1:1，上下各裁掉 40px，
-            // 正好让出仪表固化的状态栏 / 信息条位置；画面不再被额外缩小，左右不留白。
-            // 0x20 回报的 384 只是内部度量，官方 helper 明确按 400 出图才不会多出黑边。
-            // 仪表 HUD 会叠在画面之上，属于固件行为，缩放滑块只能调整内容取景。
-            let targetHeight = canvasHeight
-            guard let jpeg = encodeJPEG(latest, width: navConfig.width, height: targetHeight) else { return }
+            // 画布由 0x20 回报 + 比例档位决定；画面等比缩放进「四周留白」后的安全框，
+            // 让开仪表固件绘制的 HUD。默认等比完整，整帧图标不会被裁切或拉伸。
+            let size = canvasSize
+            guard let jpeg = encodeJPEG(latest, width: size.width, height: size.height) else { return }
             let timestamp = UInt32(Int64(Date().timeIntervalSince1970 * 1000) & 0xFFFFFFFF)
             let frames = YadeaProtocol.buildImageFrames(image: YadeaProtocol.bytes(jpeg), imageSeq: imageSequence,
                                                         timestamp: timestamp)
@@ -553,24 +559,31 @@ final class YadeaOutput {
             return nil
         }
 
-        /// 铺满目标画面区后按取景参数裁切，避免黑边；滑块可微调缩放与上下位置。
+        /// 等比取景：按 `YadeaProtocol.fitGeometry` 的纯数学结果缩放 + 平移，
+        /// 再裁到「安全框」并补黑边。安全框之外的黑边正好落在仪表 HUD 覆盖区，
+        /// 因此既不被遮挡，也不裁掉 CarPlay 图标，且始终保持源画面宽高比。
         ///
-        /// CarPlay 源画面是 800×480，仪表画面区是 800×400（更扁）。等比「适配」
-        /// 会在左右留黑边，因此按「填充」缩放（`max`）后再裁掉上下各 40px；
-        /// 被裁的两条恰好是仪表自己画状态栏 / 信息条的位置，不损失有效内容。
-        /// 缩放滑块在此基础上再放大或缩小，上下偏移滑块决定溢出高度保留顶部还是底部。
+        /// 旧版用 `max` 铺满裁切，把 16:9 的 CarPlay 硬塞进 2.4:1 画布，
+        /// 上下各裁约 70px —— 这正是实拍里图标被切掉一半的原因。
         private func fittedImage(_ source: CIImage, width: Int, height: Int, framing: YadeaFraming) -> CIImage {
-            let w = CGFloat(width), h = CGFloat(height)
-            let scale = max(w / source.extent.width, h / source.extent.height) * framing.scaleFactor
+            let extent = source.extent
+            let g = YadeaProtocol.fitGeometry(
+                sourceWidth: Double(extent.width), sourceHeight: Double(extent.height),
+                canvasWidth: Double(width), canvasHeight: Double(height),
+                insetPercent: Double(framing.safeInsetPercent) / 100,
+                fitMode: framing.fitMode,
+                scaleFactor: Double(framing.scaleFactor),
+                bias: Double(framing.bias))
+            let scale = CGFloat(g.scale)
             let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            let overflowY = scaled.extent.height - h
-            // 溢出时按偏移比例分配；缩得比目标框还小时（溢出为负）让它在垂直方向居中。
-            let offsetY = overflowY > 0 ? -overflowY * framing.bias : overflowY / 2
             let positioned = scaled.transformed(by: CGAffineTransform(
-                translationX: (w - scaled.extent.width) / 2,
-                y: offsetY))
-            let bounds = CGRect(x: 0, y: 0, width: w, height: h)
-            return positioned.composited(over: CIImage(color: .black)).cropped(to: bounds)
+                translationX: CGFloat(g.x), y: CGFloat(g.y)))
+            let safeRect = CGRect(x: CGFloat(g.safeX), y: CGFloat(g.safeY),
+                                  width: CGFloat(g.safeWidth), height: CGFloat(g.safeHeight))
+            let bounds = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
+            return positioned.cropped(to: safeRect)
+                .composited(over: CIImage(color: .black))
+                .cropped(to: bounds)
         }
 
         private func logCodecFailure(_ stage: String, _ error: Error) {

@@ -61,7 +61,7 @@ final class NativeReceiver {
     var onZeehoState: ((String) -> Void)?
     private let ninebot = NinebotOutput()
     var onNinebotState: ((String) -> Void)?
-    /// 雅迪 5 寸：独立的 JPEG/UDP 输出，不走九号 H.264 管线。
+    /// 雅迪 6 寸：独立的 JPEG/UDP 输出，不走九号 H.264 管线。
     private let yadea = YadeaOutput()
     private let yadeaBLE = YadeaBLEScanner()
     var onYadeaState: ((String) -> Void)?
@@ -196,8 +196,12 @@ final class NativeReceiver {
                 if !target.isEmpty {
                     self.yadea.start(localAddress: configuration.address, targetAddress: target,
                         keyMap: YadeaKeyMap(raw: configuration.yadeaKeyMap),
-                        framing: YadeaFraming(scalePercent: configuration.yadeaScalePercent,
-                                              verticalPercent: configuration.yadeaVerticalPercent),
+                        framing: YadeaFraming(
+                            scalePercent: configuration.yadeaScalePercent,
+                            verticalPercent: configuration.yadeaVerticalPercent,
+                            canvasMode: YadeaCanvasMode(rawValue: configuration.yadeaCanvasMode) ?? .negotiated,
+                            fitMode: YadeaFitMode(rawValue: configuration.yadeaFitMode) ?? .contain,
+                            safeInsetPercent: configuration.yadeaSafeInsetPercent),
                         onState: { [weak self] in self?.onYadeaState?($0) },
                         onLog: { [weak self] in self?.log($0) },
                         onKey: { [weak self] in self?.handleYadeaKey($0) },
@@ -385,10 +389,15 @@ final class NativeReceiver {
             self?.touches(source: source, [])
         }
     }
-    /// 设置页拖动滑块时实时更新铺满比例，下一次编码立即生效。
-    func updateYadeaFraming(scalePercent: Int, verticalPercent: Int) {
+    /// 设置页调整画布 / 适配方式 / 留白 / 缩放时实时更新，下一次编码立即生效。
+    func updateYadeaFraming(scalePercent: Int, verticalPercent: Int,
+                            canvasMode: Int, fitMode: Int, safeInsetPercent: Int) {
         queue.async { [weak self] in
-            self?.yadea.updateFraming(YadeaFraming(scalePercent: scalePercent, verticalPercent: verticalPercent))
+            self?.yadea.updateFraming(YadeaFraming(
+                scalePercent: scalePercent, verticalPercent: verticalPercent,
+                canvasMode: YadeaCanvasMode(rawValue: canvasMode) ?? .negotiated,
+                fitMode: YadeaFitMode(rawValue: fitMode) ?? .contain,
+                safeInsetPercent: safeInsetPercent))
         }
     }
 

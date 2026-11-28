@@ -1,5 +1,6 @@
 #!/bin/bash
-# 雅迪 5 寸适配回归测试：协议层单元测试 + 语法解析 + 接线静态检查。
+# 雅迪 6 寸（白鲨 2 代 / 艾莲电自）适配回归测试：
+# 协议层单元测试 + 语法解析 + 接线静态检查。
 # 不需要 iOS SDK / XCTest，可在本机直接运行。
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -39,22 +40,45 @@ vc = pathlib.Path('App/ReceiverViewController.swift').read_text()
 cfg = pathlib.Path('App/ReceiverConfiguration.swift').read_text()
 nr = pathlib.Path('App/NativeReceiver.swift').read_text()
 nine = pathlib.Path('App/NinebotOutput.swift').read_text()
+proto = pathlib.Path('App/YadeaProtocol.swift').read_text()
+out = pathlib.Path('App/YadeaOutput.swift').read_text()
 pbx = pathlib.Path('TDSCarKit.xcodeproj/project.pbxproj').read_text()
 checks = [
     ('YadeaOutput is independent', 'mode == .yadeaFiveInch' not in nine and 'YadeaFormat' not in nine),
     ('old YadeaProfile model removed', not pathlib.Path('App/YadeaProfile.swift').exists()),
-    ('protocol constants', 'controlPort: UInt16 = 8888' in pathlib.Path('App/YadeaProtocol.swift').read_text()),
-    ('JPEG chunk path', 'buildImageFrames' in nr or 'buildImageFrames' in pathlib.Path('App/YadeaOutput.swift').read_text()),
-    ('VC enum + title + group', 'case .yadea5: return CWL("雅迪 5 寸")' in vc and '(CWL("雅迪"), [.yadea5])' in vc),
+    ('protocol constants', 'controlPort: UInt16 = 8888' in proto and 'imagePort: UInt16 = 8889' in proto),
+    # 真机 0x20 回报 960×400 @ 10，不再按 5 寸 helper 的 800×400/800×480 假设。
+    ('real-device defaults 960x400@10', 'defaultWidth = 960' in proto and 'defaultHeight = 400' in proto
+     and 'defaultFps = 10' in proto),
+    ('no hardcoded canvasHeight', 'private let canvasHeight = 400' not in out),
+    ('canvas mode enum', all(k in proto for k in ['enum YadeaCanvasMode', 'case negotiated', 'case twoToOne', 'case sixteenByNine'])),
+    ('fit mode enum + geometry', all(k in proto for k in ['enum YadeaFitMode', 'case contain', 'case cover', 'struct YadeaFitGeometry', 'static func canvasSize', 'static func fitGeometry'])),
+    ('fitGeometry uses min for contain', 'min(safeW / sw, safeH / sh)' in proto),
+    ('fitGeometry uses max for cover', 'max(safeW / sw, safeH / sh)' in proto),
+    ('JPEG chunk path', 'buildImageFrames' in nr or 'buildImageFrames' in out),
+    ('VC enum + 6-inch title + group', 'case .yadea5: return CWL("雅迪 6 寸")' in vc and '(CWL("雅迪"), [.yadea5])' in vc),
     ('VC settings page', 'case .yadea5: return yadeaOutputSections()' in vc),
     ('VC state callback', 'receiver.onYadeaState' in vc),
+    # 6 寸源画面固定 1280×720（16:9），画布比例交给 YadeaOutput 处理。
+    ('VC yadea5 source plan 1280x720', 'outputMode == .yadea5' in vc and 'DisplayPlan(width: 1280, height: 720' in vc),
+    ('VC canvas / fit / safe controls', all(k in vc for k in ['yadeaCanvasControl', 'yadeaFitControl', 'yadeaSafeSlider', 'yadeaSafeLabel'])),
+    ('VC safe range bound', 'YadeaFraming.safeInsetRange' in vc),
+    ('VC persistence keys', all(k in vc for k in ['yadeaCanvasMode', 'yadeaFitMode', 'yadeaSafeInsetPercent'])),
+    ('VC section title key resolves', 'CWL("铺满全屏")' in vc),
     ('VC config wiring', 'config.yadeaAddress' in vc and 'config.yadeaKeyMap' in vc and 'config.yadeaBLEEnabled' in vc),
-    ('config fields', all(k in cfg for k in ['var yadeaAddress: String?', 'var yadeaKeyMap:', 'var yadeaScalePercent', 'var yadeaBLEEnabled'])),
-    ('config validation', '雅迪仪表真实的 IPv4' in cfg and 'YadeaFraming.scaleRange.contains' in cfg),
+    ('config new fields', all(k in cfg for k in ['var yadeaAddress: String?', 'var yadeaKeyMap:', 'var yadeaScalePercent',
+                                                  'var yadeaCanvasMode = 0', 'var yadeaFitMode = 0',
+                                                  'var yadeaSafeInsetPercent = 8', 'var yadeaBLEEnabled'])),
+    ('config validation ranges', '雅迪仪表真实的 IPv4' in cfg and 'YadeaFraming.scaleRange.contains' in cfg
+     and 'YadeaFraming.safeInsetRange.contains' in cfg and '(0...2).contains(yadeaCanvasMode)' in cfg),
     ('native start', 'self.yadea.start(' in nr),
     ('native append', 'self.yadea.append(' in nr),
     ('native stop', 'yadea.stop()' in nr and 'yadeaBLE.stop()' in nr),
     ('native key handler', 'func handleYadeaKey' in nr and 'func updateYadeaFraming' in nr),
+    ('native passes new framing args', 'canvasMode: YadeaCanvasMode(rawValue' in nr
+     and 'fitMode: YadeaFitMode(rawValue' in nr and 'safeInsetPercent:' in nr),
+    ('native updateYadeaFraming new signature', 'updateYadeaFraming(scalePercent: Int, verticalPercent: Int,' in nr),
+    ('VC calls new updateYadeaFraming', 'safeInsetPercent: yadeaSafePercent)' in vc),
     ('project includes all 4 files', all(f'App/Yadea{n}.swift' in pbx for n in ['Protocol','Output','KeyMap','BLEScanner'])),
 ]
 for name, ok in checks:

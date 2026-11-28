@@ -1,5 +1,39 @@
 import Foundation
 
+/// 出图画布预设（6 寸白鲨 2 代 / 艾莲电自实测）。
+///
+/// 仪表 `0x20` 回报 960×400（2.4:1），物理面板 1280×720（16:9），
+/// 四周由固件绘制 HUD（顶部状态栏、底部里程电量条、左右竖排图标带）。
+/// 扣掉四边 HUD 后，中央可见区约为 2:1 —— 这是官方推荐的投屏比例。
+enum YadeaCanvasMode: Int {
+    /// 完全采用 0x20 回报的宽高（本机实测 960×400），协议兼容性最好。
+    case negotiated = 0
+    /// 2:1 推荐档：宽度沿用 0x20 回报，高度 = 宽 / 2（960×480）。
+    case twoToOne = 1
+    /// 16:9 物理分辨率档：1280×720，交由仪表整屏合成。
+    case sixteenByNine = 2
+}
+
+/// 等比适配方式。
+enum YadeaFitMode: Int {
+    /// 等比完整：整帧可见，绝不裁切；宽高比与源画面一致，多余区域留黑。
+    case contain = 0
+    /// 铺满裁切：填满安全框，溢出部分裁掉（旧版行为，图标会被切）。
+    case cover = 1
+}
+
+/// 纯数学取景结果，不依赖 UIKit，便于在本机单测里验证「等比例」。
+/// 坐标采用 CIImage 的左下原点。
+struct YadeaFitGeometry: Equatable {
+    var scale: Double
+    var x: Double
+    var y: Double
+    var safeX: Double
+    var safeY: Double
+    var safeWidth: Double
+    var safeHeight: Double
+}
+
 /// 雅迪（Yadea）仪表投屏协议。
 ///
 /// 来源：公开车机协议实现（Nuni-Zixi/YuRong）与自行抓包比对的帧结构，
@@ -41,8 +75,9 @@ enum YadeaProtocol {
     /// 图片通道（UDP）端口
     static let imagePort: UInt16 = 8889
 
-    static let defaultWidth = 800
-    static let defaultHeight = 480
+    /// 0x20 未应答时的兜底：白鲨 2 代 6 寸屏实测回报 960×400 @ 10 FPS。
+    static let defaultWidth = 960
+    static let defaultHeight = 400
     static let defaultFps = 10
 
     // MARK: - 外层帧构建
@@ -191,6 +226,53 @@ enum YadeaProtocol {
             }
         }
         return crc & 0xFFFF
+    }
+
+    // MARK: - 出图画布与等比取景（纯数学，可单测）
+
+    /// 画布尺寸：默认取 0x20 回报；2:1 档按回报宽度换算；16:9 档用物理分辨率。
+    static func canvasSize(config: NavDisplayConfig, mode: YadeaCanvasMode) -> (width: Int, height: Int) {
+        switch mode {
+        case .negotiated:
+            return (config.width, config.height)
+        case .twoToOne:
+            return (config.width, config.width / 2)
+        case .sixteenByNine:
+            return (1280, 720)
+        }
+    }
+
+    /// 等比取景：先按「四周留白」算出安全框（让开仪表 HUD），再把源画面
+    /// 等比缩放后居中放进去。contain 保证整帧可见且不裁切；cover 填满安全框
+    /// 并裁掉溢出。返回的 scale 与平移量直接用于 CGAffineTransform。
+    ///
+    /// - insetPercent: 四边各让出的比例（0…0.35），例如 0.08 表示四周各留 8%。
+    /// - scaleFactor: 用户缩放滑块（1.0 = 100%）。
+    /// - bias: 0…1，垂直方向分配富余/溢出的比例。CIImage 为左下原点，
+    ///   这里统一为 `bias=0 贴顶 / 0.5 居中 / bias=1 贴底`，与设置页
+    ///   「-100 贴顶、0 居中、100 贴底」的滑块标签一致。
+    static func fitGeometry(sourceWidth: Double, sourceHeight: Double,
+                            canvasWidth: Double, canvasHeight: Double,
+                            insetPercent: Double, fitMode: YadeaFitMode,
+                            scaleFactor: Double, bias: Double) -> YadeaFitGeometry {
+        let sw = max(sourceWidth, 1), sh = max(sourceHeight, 1)
+        let w = max(canvasWidth, 1), h = max(canvasHeight, 1)
+        let inset = min(max(insetPercent, 0), 0.35)
+        let safeW = w * (1 - 2 * inset), safeH = h * (1 - 2 * inset)
+        let safeX = (w - safeW) / 2, safeY = (h - safeH) / 2
+        let base = fitMode == .cover
+            ? max(safeW / sw, safeH / sh)
+            : min(safeW / sw, safeH / sh)
+        let scale = base * max(scaleFactor, 0.01)
+        let dw = sw * scale, dh = sh * scale
+        // 水平恒定居中；垂直按 bias 分配（contain 是富余，cover 是溢出）。
+        // CIImage 是左下原点：y 越大越靠屏幕顶部，所以用 (1 - bias) 让
+        // bias=0 → 贴顶、0.5 → 居中、bias=1 → 贴底，与滑块标签一致。
+        let x = safeX + (safeW - dw) / 2
+        let y = safeY + (safeH - dh) * (1 - min(max(bias, 0), 1))
+        return YadeaFitGeometry(scale: scale, x: x, y: y,
+                                safeX: safeX, safeY: safeY,
+                                safeWidth: safeW, safeHeight: safeH)
     }
 
     // MARK: - 显示配置解析

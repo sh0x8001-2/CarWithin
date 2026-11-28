@@ -3,10 +3,11 @@ import Foundation
 /// 与项目同签名的本地化桩，只为让 YadeaKeyMap.swift 在本机独立编译。
 func CWL(_ key: String, _ arguments: [String] = []) -> String { key }
 
-/// 雅迪 5 寸协议层冒烟测试（纯 Foundation，可在本机直接编译运行）。
+/// 雅迪 6 寸（白鲨 2 代 / 艾莲电自）协议层冒烟测试（纯 Foundation，可在本机直接编译运行）。
 ///
 /// 覆盖范围：外层/内层帧结构、SUM8、往返解析、命令 payload、心跳、
-/// CRC16-IBM、JPEG 分片、0x20 显示配置协商、按键映射解析与匹配。
+/// CRC16-IBM、JPEG 分片、0x20 显示配置协商、出图画布档位、等比取景几何、
+/// 按键映射解析与匹配。
 /// 不覆盖 YadeaOutput（依赖 VideoToolbox / UIKit，需 iOS 设备构建）。
 @main
 struct YadeaProtocolSmoke {
@@ -122,10 +123,83 @@ struct YadeaProtocolSmoke {
         expect(YadeaProtocol.parseNavDisplayConfig(config(1280, 640, 9, 0, 25)).imageFormat == 0, "format > 2 clamps to 0")
         expect(YadeaProtocol.parseNavDisplayConfig(config(800, 480, 0, 0, 0)).maxFps == YadeaProtocol.defaultFps, "rate 0 falls back")
         expect(YadeaProtocol.parseNavDisplayConfig(config(800, 480, 0, 0, 31)).maxFps == YadeaProtocol.defaultFps, "rate 31 falls back")
-        expect(YadeaProtocol.parseNavDisplayConfig(config(100, 100, 0, 0, 10)).width == 800, "invalid width falls back")
-        expect(YadeaProtocol.parseNavDisplayConfig([0x01]).height == 480, "short payload falls back")
-        expect(YadeaProtocol.defaultWidth == 800 && YadeaProtocol.defaultHeight == 480 && YadeaProtocol.defaultFps == 10, "defaults 800x480@10")
+        expect(YadeaProtocol.parseNavDisplayConfig(config(100, 100, 0, 0, 10)).width == 960, "invalid width falls back to 960")
+        expect(YadeaProtocol.parseNavDisplayConfig([0x01]).height == 400, "short payload falls back to 400")
+        // 白鲨 2 代 / 艾莲电自实机：13 次连接 0x20 均回报 960×400 · 10 FPS，capability=0x04。
+        let real = YadeaProtocol.parseNavDisplayConfig(config(960, 400, 1, 0x04, 10))
+        expect(real.width == 960 && real.height == 400 && real.maxFps == 10, "real-device 0x20 960x400@10")
+        expect(real.capabilities == 0x04, "real-device capability 0x04")
+        expect(real.summary == "960×400 · 10 FPS", "real-device NavDisplayConfig.summary")
+        expect(YadeaProtocol.defaultWidth == 960 && YadeaProtocol.defaultHeight == 400 && YadeaProtocol.defaultFps == 10, "defaults 960x400@10 (real-device fallback)")
         expect(YadeaProtocol.controlPort == 8888 && YadeaProtocol.imagePort == 8889, "TCP 8888 / UDP 8889")
+
+        // MARK: 6b. 出图画布档位（6 寸 / 2:1 / 物理 1280×720）
+        let negotiated = YadeaProtocol.parseNavDisplayConfig(config(960, 400, 1, 0x04, 10))
+        expect(YadeaProtocol.canvasSize(config: negotiated, mode: .negotiated).width == 960 &&
+               YadeaProtocol.canvasSize(config: negotiated, mode: .negotiated).height == 400,
+               "negotiated canvas = 0x20 report 960x400")
+        expect(YadeaProtocol.canvasSize(config: negotiated, mode: .twoToOne).width == 960 &&
+               YadeaProtocol.canvasSize(config: negotiated, mode: .twoToOne).height == 480,
+               "2:1 canvas = 960x480")
+        expect(YadeaProtocol.canvasSize(config: negotiated, mode: .sixteenByNine).width == 1280 &&
+               YadeaProtocol.canvasSize(config: negotiated, mode: .sixteenByNine).height == 720,
+               "16:9 canvas = physical 1280x720")
+        expect(YadeaCanvasMode(rawValue: 0) == .negotiated && YadeaCanvasMode(rawValue: 2) == .sixteenByNine &&
+               YadeaCanvasMode(rawValue: 3) == nil, "canvas mode raw values stable")
+        expect(YadeaFitMode(rawValue: 0) == .contain && YadeaFitMode(rawValue: 1) == .cover &&
+               YadeaFitMode(rawValue: 2) == nil, "fit mode raw values stable")
+
+        // MARK: 6c. 等比取景几何（纯数学，验证「不拉伸 / 不裁图标 / 让开 HUD」）
+        func near(_ a: Double, _ b: Double, _ eps: Double = 1e-6) -> Bool { abs(a - b) < eps }
+        // 16:9 CarPlay 源画面 → 960×400 画布，四周留白 8%，等比完整，居中。
+        let contain = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0.08, fitMode: .contain, scaleFactor: 1, bias: 0.5)
+        expect(near(contain.safeWidth, 960 * 0.84) && near(contain.safeHeight, 400 * 0.84),
+               "safe box = canvas minus 8% on each side")
+        expect(near(contain.safeX, (960 - 960 * 0.84) / 2) && near(contain.safeY, (400 - 400 * 0.84) / 2),
+               "safe box is centred")
+        expect(near(contain.scale, 336.0 / 720.0), "contain uses min scale (height-bound)")
+        let dw = 1280 * contain.scale, dh = 720 * contain.scale
+        expect(near(dw / dh, 1280.0 / 720.0), "source aspect ratio preserved (no stretch)")
+        expect(contain.x >= contain.safeX - 1e-6 && contain.y >= contain.safeY - 1e-6 &&
+               contain.x + dw <= contain.safeX + contain.safeWidth + 1e-6 &&
+               contain.y + dh <= contain.safeY + contain.safeHeight + 1e-6,
+               "contain: whole frame inside safe box (no icon cropped)")
+        // 铺满裁切：填满安全框，垂直方向溢出（旧版行为）。
+        let cover = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0.08, fitMode: .cover, scaleFactor: 1, bias: 0.5)
+        expect(near(cover.scale, 806.4 / 1280.0), "cover uses max scale (width-bound)")
+        expect(720 * cover.scale > cover.safeHeight, "cover overflows safe box vertically")
+        expect(near(1280 * cover.scale / (720 * cover.scale), 1280.0 / 720.0), "cover also preserves aspect")
+        // 留白上限 35%，超出要夹住，避免把画面压成 0。
+        let clamped = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0.9, fitMode: .contain, scaleFactor: 1, bias: 0.5)
+        expect(near(clamped.safeWidth, 960 * 0.3) && near(clamped.safeHeight, 400 * 0.3),
+               "inset clamped to 0.35")
+        // 缩放滑块线性放大；bias 在 contain 的富余空间里分配上下位置。
+        // 无留白时 1280×720 → 960×400 由高度定标（400/720），缩放滑块线性放大。
+        let zoomed = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0, fitMode: .contain, scaleFactor: 1.5, bias: 0.5)
+        expect(near(zoomed.scale, (400.0 / 720.0) * 1.5), "scaleFactor multiplies base scale")
+        // 源 1280×400 → 画布 960×400：base = 0.75，缩放后高 300，垂直富余 100。
+        // bias=0 贴顶（y=100）、bias=1 贴底（y=0），与设置页标签一致。
+        let bias0 = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 400, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0, fitMode: .contain, scaleFactor: 1, bias: 0)
+        let bias1 = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 400, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0, fitMode: .contain, scaleFactor: 1, bias: 1)
+        expect(near(bias0.scale, 0.75) && near(bias0.y, 100) && near(bias1.y, 0),
+               "bias 0 = top, bias 1 = bottom (CIImage lower-left origin)")
+        // bias 越界要夹住，避免把画面推出画布。
+        let biasClamp = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 400, canvasWidth: 960, canvasHeight: 400,
+            insetPercent: 0, fitMode: .contain, scaleFactor: 1, bias: 9)
+        expect(near(biasClamp.y, 0), "bias clamped to 0...1")
 
         // MARK: 7. 按键映射
         expect(YadeaKeyMap.parse("1A 01 00") == [0x1A, 0x01, 0x00], "parse spaced hex")

@@ -225,7 +225,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         cfmotoStatus.text = message
         cfmotoCardStatus.text = message
     }
-    // MARK: 雅迪 5 寸（TCP 8888 控制 + UDP 8889 JPEG 分片）
+    // MARK: 雅迪 6 寸（白鲨 2 代 / 艾莲电自，TCP 8888 控制 + UDP 8889 JPEG 分片）
     private let yadeaCard = UIStackView()
     private let yadeaCardStatus = UILabel()
     private let yadeaStatus = StatusLabel()
@@ -234,6 +234,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaScaleLabel = UILabel()
     private let yadeaVerticalSlider = UISlider()
     private let yadeaVerticalLabel = UILabel()
+    /// 出图画布档位：0x20 回报 / 2:1 / 16:9，纯数字符号标签无需本地化。
+    private let yadeaCanvasControl = UISegmentedControl(items: ["0x20 960×400", "2:1 960×480", "1280×720"])
+    private let yadeaFitControl = UISegmentedControl(items: [CWL("等比完整"), CWL("铺满裁切")])
+    private let yadeaSafeSlider = UISlider()
+    private let yadeaSafeLabel = UILabel()
     private var yadeaKeyFields: [YadeaKeyAction: UITextField] = [:]
     /// 可选：被动扫描 BLE 通知，用来判断车把按键是否走蓝牙。默认关闭。
     private let yadeaBLESwitch = UISwitch()
@@ -243,6 +248,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private var yadeaScalePercent: Int { Int(yadeaScaleSlider.value.rounded()) }
     private var yadeaVerticalPercent: Int { Int(yadeaVerticalSlider.value.rounded()) }
+    private var yadeaSafePercent: Int { Int(yadeaSafeSlider.value.rounded()) }
+    private var yadeaCanvasRaw: Int { max(0, yadeaCanvasControl.selectedSegmentIndex) }
+    private var yadeaFitRaw: Int { max(0, yadeaFitControl.selectedSegmentIndex) }
     private func yadeaKeyMapValues() -> [String: String] {
         var values: [String: String] = [:]
         for (action, field) in yadeaKeyFields {
@@ -316,7 +324,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             case .ninebot43: return CWL("九号 4.3 寸")
             case .ninebot: return CWL("九号 5 寸")
             case .ninebotSeven: return CWL("九号 7 寸")
-            case .yadea5: return CWL("雅迪 5 寸")
+            case .yadea5: return CWL("雅迪 6 寸")
             case .tailing: return CWL("台铃 4.3 寸")
             case .zeehoAE4i: return CWL("极核 AE4i Pro+ 6.2 寸")
             case .zeeho: return CWL("极核 6.2 寸")
@@ -1039,6 +1047,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             let icon = ReceiverConfiguration.iconSizes[max(0, iconSizeControl.selectedSegmentIndex)].widthMM
             return DisplayPlan(width: 960, height: 544, fps: 30, codec: .h264, iconWidthMM: icon)
         }
+        if outputMode == .yadea5 {
+            // 白鲨 2 代 6 寸屏：源画面固定 1280×720（用户实机确认的档位，
+            // 日志中为 avc1.64001F 且能稳定出画）。投屏画布比例与四边遮挡避让
+            // 由 YadeaOutput 按 0x20 回报 + 用户所选档位单独处理。
+            let icon = ReceiverConfiguration.iconSizes[max(0, iconSizeControl.selectedSegmentIndex)].widthMM
+            return DisplayPlan(width: 1280, height: 720, fps: 30, codec: .h264, iconWidthMM: icon)
+        }
         let cap = selectedResolution()
         let portrait = UIDevice.current.userInterfaceIdiom == .pad && orientationControl.selectedSegmentIndex == 1
         var width = portrait ? cap.height : cap.width, height = portrait ? cap.width : cap.height
@@ -1372,6 +1387,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             config.yadeaAddress = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             config.yadeaScalePercent = yadeaScalePercent
             config.yadeaVerticalPercent = yadeaVerticalPercent
+            config.yadeaCanvasMode = yadeaCanvasRaw
+            config.yadeaFitMode = yadeaFitRaw
+            config.yadeaSafeInsetPercent = yadeaSafePercent
             config.yadeaKeyMap = yadeaKeyMapValues()
             config.yadeaBLEEnabled = yadeaBLESwitch.isOn
         }
@@ -2085,6 +2103,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         yadeaScaleSlider.isEnabled = value
         yadeaBLESwitch.isEnabled = value
         yadeaVerticalSlider.isEnabled = value
+        yadeaCanvasControl.isEnabled = value
+        yadeaFitControl.isEnabled = value
+        yadeaSafeSlider.isEnabled = value
         yadeaKeyFields.values.forEach { $0.isEnabled = value }
         tailingAddressField.isEnabled = value
         carLifeAddressField.isEnabled = value
@@ -2443,6 +2464,9 @@ extension ReceiverViewController {
         UserDefaults.standard.set(yadeaAddressField.text ?? "", forKey: "yadeaAddress")
         UserDefaults.standard.set(yadeaScalePercent, forKey: "yadeaScalePercent")
         UserDefaults.standard.set(yadeaVerticalPercent, forKey: "yadeaVerticalPercent")
+        UserDefaults.standard.set(yadeaCanvasRaw, forKey: "yadeaCanvasMode")
+        UserDefaults.standard.set(yadeaFitRaw, forKey: "yadeaFitMode")
+        UserDefaults.standard.set(yadeaSafePercent, forKey: "yadeaSafeInsetPercent")
         UserDefaults.standard.set(yadeaBLESwitch.isOn, forKey: "yadeaBLEEnabled")
         for (action, field) in yadeaKeyFields {
             UserDefaults.standard.set(field.text ?? "", forKey: action.storageKey)
@@ -3213,7 +3237,7 @@ extension ReceiverViewController {
         }
     }
 
-    // MARK: - 雅迪 5 寸
+    // MARK: - 雅迪 6 寸
 
     private func yadeaOutputSections() -> [SettingsSection] {
         let keyRows = YadeaKeyAction.allCases.compactMap { action -> SettingsRow? in
@@ -3223,12 +3247,15 @@ extension ReceiverViewController {
         return [
             SettingsSection(headUnitOutput.selectedTitle, footer: CWL("让 iPhone 加入仪表 Wi-Fi，在仪表上打开投屏后启动 CarPlay。留空 IP 时自动取同网段网关 .1；仪表只认自己的地址时请手动填写。启动前请在后台关闭车厂官方 App，它会和本应用抢同一条 TCP 8888 通道。"), [
                 .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: CWL("留空自动取网关 .1")),
-                .info(CWL("投屏规格"), "800×400 · JPEG · 0x20 协商 · 默认 10 FPS"),
+                .info(CWL("投屏规格"), "物理 1280×720 · 0x20 回报 960×400 · JPEG · 10 FPS"),
                 .note(yadeaStatus),
                 .guide(CWL("按键怎么填"), icon: ("keyboard", .systemBlue),
                     CWL("投屏时按一下车把按键，日志里会出现「仪表上行 1A 01 00」这样的十六进制串，把它填进下面「仪表按键」对应动作，改完立即生效。"))
             ]),
             SettingsSection(CWL("铺满全屏"), footer: CWL("100% 是刚好铺满整块面板（等比填充后居中裁掉溢出）。画面被裁掉重要内容就调小，想更满就调大；上下位置用于把裁切偏上或偏下。拖动即时生效。"), [
+                yadeaChoiceRow(CWL("出图画布"), control: yadeaCanvasControl),
+                yadeaChoiceRow(CWL("适配方式"), control: yadeaFitControl),
+                yadeaSliderRow(CWL("四周留白"), slider: yadeaSafeSlider, value: yadeaSafeLabel),
                 yadeaSliderRow(CWL("画面缩放"), slider: yadeaScaleSlider, value: yadeaScaleLabel),
                 yadeaSliderRow(CWL("上下位置"), slider: yadeaVerticalSlider, value: yadeaVerticalLabel)
             ]),
@@ -3258,6 +3285,20 @@ extension ReceiverViewController {
         yadeaVerticalSlider.value = Float(min(max(savedVertical, YadeaFraming.verticalRange.lowerBound),
                                              YadeaFraming.verticalRange.upperBound))
         yadeaVerticalSlider.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
+
+        yadeaCanvasControl.selectedSegmentIndex = min(2, max(0,
+            defaults.object(forKey: "yadeaCanvasMode") as? Int ?? 0))
+        yadeaCanvasControl.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
+        yadeaFitControl.selectedSegmentIndex = min(1, max(0,
+            defaults.object(forKey: "yadeaFitMode") as? Int ?? 0))
+        yadeaFitControl.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
+
+        yadeaSafeSlider.minimumValue = Float(YadeaFraming.safeInsetRange.lowerBound)
+        yadeaSafeSlider.maximumValue = Float(YadeaFraming.safeInsetRange.upperBound)
+        let savedSafe = defaults.object(forKey: "yadeaSafeInsetPercent") as? Int ?? 8
+        yadeaSafeSlider.value = Float(min(max(savedSafe, YadeaFraming.safeInsetRange.lowerBound),
+                                          YadeaFraming.safeInsetRange.upperBound))
+        yadeaSafeSlider.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
 
         for action in YadeaKeyAction.allCases {
             let field = UITextField()
@@ -3289,6 +3330,7 @@ extension ReceiverViewController {
 
     private func refreshYadeaFramingLabels() {
         yadeaScaleLabel.text = "\(yadeaScalePercent)%"
+        yadeaSafeLabel.text = "\(yadeaSafePercent)%"
         let vertical = yadeaVerticalPercent
         yadeaVerticalLabel.text = vertical == 0 ? CWL("居中")
             : vertical < 0 ? CWL("偏上 {1}", [String(describing: -vertical)])
@@ -3299,11 +3341,27 @@ extension ReceiverViewController {
         refreshYadeaFramingLabels()
         UserDefaults.standard.set(yadeaScalePercent, forKey: "yadeaScalePercent")
         UserDefaults.standard.set(yadeaVerticalPercent, forKey: "yadeaVerticalPercent")
-        receiver.updateYadeaFraming(scalePercent: yadeaScalePercent, verticalPercent: yadeaVerticalPercent)
+        UserDefaults.standard.set(yadeaCanvasRaw, forKey: "yadeaCanvasMode")
+        UserDefaults.standard.set(yadeaFitRaw, forKey: "yadeaFitMode")
+        UserDefaults.standard.set(yadeaSafePercent, forKey: "yadeaSafeInsetPercent")
+        receiver.updateYadeaFraming(scalePercent: yadeaScalePercent, verticalPercent: yadeaVerticalPercent,
+                                    canvasMode: yadeaCanvasRaw, fitMode: yadeaFitRaw,
+                                    safeInsetPercent: yadeaSafePercent)
         if !running { refreshVideoOutputSummary() }
     }
 
-    /// 「标题 ——— 滑块 ——— 数值」形式的整行控件。
+    /// 「标题 ——— 分段控件」形式的整行控件，纵向排列避免横向挤压。
+    private func yadeaChoiceRow(_ title: String, control: UISegmentedControl) -> SettingsRow {
+        let label = UILabel()
+        label.text = title
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        let column = UIStackView(arrangedSubviews: [label, control])
+        column.axis = .vertical
+        column.spacing = 8
+        return .view(column)
+    }
+
     private func yadeaSliderRow(_ title: String, slider: UISlider, value: UILabel) -> SettingsRow {
         let label = UILabel()
         label.text = title

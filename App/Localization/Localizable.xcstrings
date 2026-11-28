@@ -1,19 +1,121 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "雅迪 6 寸" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea 6-inch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪 6 寸"
+          }
+        }
+      }
+    },
+    "出图画布" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output canvas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出图画布"
+          }
+        }
+      }
+    },
+    "适配方式" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit mode"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适配方式"
+          }
+        }
+      }
+    },
+    "等比完整" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit (whole frame)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等比完整"
+          }
+        }
+      }
+    },
+    "铺满裁切" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill (crop)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "铺满裁切"
+          }
+        }
+      }
+    },
+    "四周留白" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe margin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四周留白"
+          }
+        }
+      }
+    },
     "雅迪 5 寸" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yadea 5-inch"
+            "value" : "Yadea 6-inch"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "雅迪 5 寸"
+            "value" : "雅迪 6 寸"
           }
         }
       }
@@ -58,13 +160,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Join the Yadea dashboard Wi-Fi with the iPhone, open projection on the dashboard, then start CarPlay. Close the manufacturer app first: it competes for the same TCP 8888 channel. The picture fills the dashboard's 800x400 projection area; the top status bar, side icon strips and bottom trip/battery bar are firmware-drawn HUD overlays and cannot be hidden. Sliders in settings fine-tune zoom and vertical position, and handlebar keys can be mapped to paging, confirm and back."
+            "value" : "Join the Yadea dashboard Wi-Fi with the iPhone, open projection on the dashboard, then start CarPlay. Close the manufacturer app first: it competes for the same TCP 8888 channel. The Baisha 2 / Ailian is a 6-inch 1280x720 panel; the dashboard reports a 960x400 projection canvas via 0x20. The picture is scaled proportionally with a four-sided safe margin so the firmware-drawn status bar, side icon strips and trip/battery bar cannot cover content (they cannot be hidden). Canvas ratio, fit mode, safe margin, zoom and vertical position are all adjustable live. Handlebar keys can be mapped to paging, confirm and back."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让 iPhone 加入雅迪仪表 Wi-Fi，在仪表上进入投屏界面后启动 CarPlay。启动前请先在后台关闭车厂官方 App，它和本应用会抢同一条 TCP 8888 通道。画面按 800×400 铺满仪表画面区发送；顶部状态栏、左右图标带与底部里程条由仪表固件绘制，无法隐藏，可在设置里用滑块微调缩放与上下位置；车把按键可在设置里映射成翻页、确认和返回。"
+            "value" : "让 iPhone 加入雅迪仪表 Wi-Fi，在仪表上进入投屏界面后启动 CarPlay。启动前请先在后台关闭车厂官方 App，它和本应用会抢同一条 TCP 8888 通道。白鲨 2 代 / 艾莲电自为 6 寸 1280×720 屏，仪表 0x20 回报投屏画布 960×400；画面按等比例缩放并留出四周安全区，避开仪表固件绘制的状态栏、左右图标带与底部里程条（无法隐藏）。画布比例、适配方式、留白、缩放与上下位置均可在设置里实时调整；车把按键可映射成翻页、确认和返回。"
           }
         }
       }
@@ -177,13 +279,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill projection area"
+            "value" : "Aspect fit (avoid HUD)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "铺满投屏区"
+            "value" : "等比适配（避开四周遮挡）"
           }
         }
       }
@@ -194,13 +296,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "100% exactly fills the dashboard's 800x400 projection area after aspect-fill and centre cropping (40 px trimmed top and bottom). The top status bar, side icon strips and bottom trip/battery bar are drawn by dashboard firmware on top of the image and cannot be removed by zooming. Lower the value if important content is cut off, raise it for a tighter crop; vertical position shifts the crop up or down. Changes apply on the next frame."
+            "value" : "Default is Fit (whole frame): the entire CarPlay frame is scaled proportionally with no stretch and no cropped icons; the black border falls under the dashboard HUD. Safe margin shrinks the frame into a safe box (8% by default) — raise it if the HUD still covers content, lower it for a larger picture. Output canvas follows the dashboard 0x20 report by default (960x400 measured); switch to 2:1 (960x480) or 1280x720 for comparison. Fit mode can be switched back to Fill (crop). Zoom and vertical position still fine-tune, live."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "100% 是刚好铺满仪表留给投屏的 800×400 画面区（等比填充后居中裁掉上下各 40px）。顶部状态栏、左右图标带与底部里程条由仪表固件绘制并叠在画面上，缩放无法去掉。画面被裁掉重要内容就调小，想更满就调大；上下位置用于把裁切偏上或偏下。拖动即时生效。"
+            "value" : "默认「等比完整」：整帧 CarPlay 画面等比例缩放、不拉伸也不裁掉图标，四周黑边正好落在仪表 HUD 覆盖区。「四周留白」按百分比把画面收进安全框，实机默认 8%，被遮挡就调大、想更大画面就调小。「出图画布」默认跟随仪表 0x20 回报（实测 960×400），可切换 2:1（960×480）或 1280×720 实机对比；「适配方式」可切回铺满裁切。缩放与上下位置仍可微调，拖动即时生效。"
           }
         }
       }

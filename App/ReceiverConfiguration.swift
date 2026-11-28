@@ -45,13 +45,19 @@ struct ReceiverConfiguration {
     var motorcycleBluetoothID: UUID?
     var ninebotAddress: String?
     var ninebotMode: NinebotOutput.Mode = .fiveInch
-    /// 雅迪 5 寸：TCP 8888 控制 + UDP 8889 图片（JPEG 分片），与九号 H.264 输出完全独立。
-    /// 空串表示启用输出，并在连接时自动取仪表热点网关 .1。
+    /// 雅迪 6 寸（白鲨 2 代 / 艾莲电自）：TCP 8888 控制 + UDP 8889 图片（JPEG 分片），
+    /// 与九号 H.264 输出完全独立。空串表示启用输出，并自动取仪表热点网关 .1。
     var yadeaAddress: String?
     /// 仪表物理按键 → CarPlay 动作的十六进制映射，键为 YadeaKeyAction.rawValue。
     var yadeaKeyMap: [String: String] = [:]
     var yadeaScalePercent = 100
     var yadeaVerticalPercent = 0
+    /// 出图画布档位（YadeaCanvasMode.rawValue）：0=0x20 回报 960×400，1=2:1 960×480，2=16:9 1280×720。
+    var yadeaCanvasMode = 0
+    /// 适配方式（YadeaFitMode.rawValue）：0=等比完整（不裁切），1=铺满裁切。
+    var yadeaFitMode = 0
+    /// 四边各让出的百分比，避开仪表固件绘制的 HUD 遮挡。
+    var yadeaSafeInsetPercent = 8
     /// 可选的蓝牙按键诊断扫描，默认关闭（会连接附近 BLE 设备）。
     var yadeaBLEEnabled = false
     var tailingAddress: String?
@@ -217,7 +223,9 @@ struct ReceiverConfiguration {
             }
         }
         guard YadeaFraming.scaleRange.contains(yadeaScalePercent),
-              YadeaFraming.verticalRange.contains(yadeaVerticalPercent) else {
+              YadeaFraming.verticalRange.contains(yadeaVerticalPercent),
+              YadeaFraming.safeInsetRange.contains(yadeaSafeInsetPercent),
+              (0...2).contains(yadeaCanvasMode), (0...1).contains(yadeaFitMode) else {
             throw ConfigurationError(CWL("雅迪画面缩放或上下偏移超出范围。"))
         }
         if let tailingAddress {
