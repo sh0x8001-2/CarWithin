@@ -4,6 +4,10 @@
 name: iOS unsigned build
 
 on:
+  # fork 的默认分支 main 上没有本文件，GitHub 不会注册 workflow_dispatch，
+  # 因此用 push 事件触发：推送到 yadea-5inch-ios 时直接读取该 commit 里的本文件。
+  push:
+    branches: [yadea-5inch-ios]
   workflow_dispatch:
     inputs:
       configuration:
