@@ -13,6 +13,12 @@ on:
         type: choice
         options: [Release, Debug]
 
+# fork 仓库的 GITHUB_TOKEN 默认只读；upload-artifact 需要 actions: write。
+# 同时在 Settings -> Actions -> General -> Workflow permissions 选择 Read and write permissions。
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   build:
     runs-on: macos-15
