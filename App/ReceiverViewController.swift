@@ -240,6 +240,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaSafeSlider = UISlider()
     private let yadeaSafeLabel = UILabel()
     private var yadeaKeyFields: [YadeaKeyAction: UITextField] = [:]
+    /// 投屏时捕获到的仪表上行帧（最近优先、去重、最多 8 条），供「选择」按钮列出候选。
+    private var yadeaCapturedKeys: [String] = []
+    /// 按键行右侧的当前值标签与「选择」按钮，用于点选后即时刷新。
+    private var yadeaKeyValueLabels: [YadeaKeyAction: UILabel] = [:]
+    private var yadeaKeyButtons: [YadeaKeyAction: UIButton] = [:]
     /// 可选：被动扫描 BLE 通知，用来判断车把按键是否走蓝牙。默认关闭。
     private let yadeaBLESwitch = UISwitch()
     private func updateYadeaStatus(_ message: String) {
@@ -830,6 +835,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         receiver.onYadeaState = { [weak self] message in
             guard let self, self.running, self.outputMode == .yadea5 else { return }
             self.updateYadeaStatus(message)
+        }
+        receiver.onYadeaUplink = { [weak self] token in
+            guard let self, self.outputMode == .yadea5 else { return }
+            self.recordYadeaUplink(token)
         }
         receiver.onNinebotState = { [weak self] message in
             guard let self, self.running, self.outputMode.ninebotMode != nil else { return }
@@ -2107,6 +2116,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         yadeaFitControl.isEnabled = value
         yadeaSafeSlider.isEnabled = value
         yadeaKeyFields.values.forEach { $0.isEnabled = value }
+        yadeaKeyButtons.values.forEach { $0.isEnabled = value }
         tailingAddressField.isEnabled = value
         carLifeAddressField.isEnabled = value
     }
@@ -3242,15 +3252,15 @@ extension ReceiverViewController {
     private func yadeaOutputSections() -> [SettingsSection] {
         let keyRows = YadeaKeyAction.allCases.compactMap { action -> SettingsRow? in
             guard let field = yadeaKeyFields[action] else { return nil }
-            return .field(action.title, field, placeholder: CWL("如 1A 01"))
+            return yadeaKeyRow(action, field: field)
         }
         return [
             SettingsSection(headUnitOutput.selectedTitle, footer: CWL("让 iPhone 加入仪表 Wi-Fi，在仪表上打开投屏后启动 CarPlay。留空 IP 时自动取同网段网关 .1；仪表只认自己的地址时请手动填写。启动前请在后台关闭车厂官方 App，它会和本应用抢同一条 TCP 8888 通道。"), [
                 .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: CWL("留空自动取网关 .1")),
                 .info(CWL("投屏规格"), "物理 1280×720 · 0x20 回报 960×400 · JPEG · 10 FPS"),
                 .note(yadeaStatus),
-                .guide(CWL("按键怎么填"), icon: ("keyboard", .systemBlue),
-                    CWL("投屏时按一下车把按键，日志里会出现「仪表上行 1A 01 00」这样的十六进制串，把它填进下面「仪表按键」对应动作，改完立即生效。"))
+                .guide(CWL("按键怎么绑"), icon: ("keyboard", .systemBlue),
+                    CWL("先启动投屏，按一下车把按键；设置页这里会自动出现捕获到的上行帧，点「选择」直接挑一条即可，不必手抄十六进制。也可选「手动输入」自己填。"))
             ]),
             SettingsSection(CWL("铺满全屏"), footer: CWL("100% 是刚好铺满整块面板（等比填充后居中裁掉溢出）。画面被裁掉重要内容就调小，想更满就调大；上下位置用于把裁切偏上或偏下。拖动即时生效。"), [
                 yadeaChoiceRow(CWL("出图画布"), control: yadeaCanvasControl),
@@ -3259,9 +3269,128 @@ extension ReceiverViewController {
                 yadeaSliderRow(CWL("画面缩放"), slider: yadeaScaleSlider, value: yadeaScaleLabel),
                 yadeaSliderRow(CWL("上下位置"), slider: yadeaVerticalSlider, value: yadeaVerticalLabel)
             ]),
-            SettingsSection(CWL("仪表按键（可选）"), footer: CWL("不填则不响应仪表按键。十六进制格式，可写 1A 01 00、0x1a,0x01 或 1a0100。"),
-                keyRows + [.control(CWL("蓝牙按键诊断"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLESwitch)]),
+            SettingsSection(CWL("仪表按键（可选）"), footer: CWL("不选则不响应仪表按键。点「选择」从投屏时捕获的上行帧里挑，或手动输入（支持 1A 01 00、0x1a,0x01、1a0100）。选完立即生效。"),
+                keyRows + [
+                    .action(CWL("清除全部按键绑定"), icon: ("trash", .systemRed), destructive: true) { [weak self] in
+                        self?.clearYadeaKeyBindings()
+                    },
+                    .control(CWL("蓝牙按键诊断"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLESwitch)
+                ]),
         ]
+    }
+
+    /// 「标题 —— 当前绑定 —— 选择」一行。点「选择」弹出本次投屏捕获到的上行帧列表。
+    private func yadeaKeyRow(_ action: YadeaKeyAction, field: UITextField) -> SettingsRow {
+        let label = UILabel()
+        label.text = action.title
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.setContentHuggingPriority(.required, for: .horizontal)
+
+        let value = UILabel()
+        value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .regular)
+        value.textColor = .secondaryLabel
+        value.textAlignment = .right
+        value.text = (field.text ?? "").isEmpty ? CWL("未绑定") : (field.text ?? "")
+        yadeaKeyValueLabels[action] = value
+
+        let choose = UIButton(type: .system)
+        choose.setTitle(CWL("选择"), for: .normal)
+        choose.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+        choose.setContentHuggingPriority(.required, for: .horizontal)
+        choose.showsMenuAsPrimaryAction = true
+        choose.menu = UIMenu(children: yadeaKeyMenuChildren(for: action, field: field))
+        yadeaKeyButtons[action] = choose
+
+        let row = UIStackView(arrangedSubviews: [label, value, choose])
+        row.spacing = 12
+        row.alignment = .center
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+        return .view(row)
+    }
+
+    /// 「选择」按钮的菜单：捕获到的上行帧 + 手动输入 + 清除。
+    private func yadeaKeyMenuChildren(for action: YadeaKeyAction, field: UITextField) -> [UIMenuElement] {
+        var children: [UIMenuElement] = []
+        if yadeaCapturedKeys.isEmpty {
+            children.append(UIAction(title: CWL("还没有捕获到按键，先启动投屏按一下车把"),
+                                     attributes: .disabled) { _ in })
+        } else {
+            let captured = yadeaCapturedKeys.map { token in
+                UIAction(title: token, state: (field.text ?? "") == token ? .on : .off) { [weak self] _ in
+                    self?.bindYadeaKey(action, field: field, token: token)
+                }
+            }
+            children.append(UIMenu(title: CWL("捕获到的上行帧"), options: .displayInline, children: captured))
+        }
+        children.append(UIAction(title: CWL("手动输入…"), image: UIImage(systemName: "square.and.pencil")) { [weak self] _ in
+            self?.promptManualYadeaKey(action, field: field)
+        })
+        if !(field.text ?? "").isEmpty {
+            children.append(UIAction(title: CWL("清除这一项"), image: UIImage(systemName: "trash"),
+                                     attributes: .destructive) { [weak self] _ in
+                self?.bindYadeaKey(action, field: field, token: "")
+            })
+        }
+        return children
+    }
+
+    private func bindYadeaKey(_ action: YadeaKeyAction, field: UITextField, token: String) {
+        field.text = token
+        UserDefaults.standard.set(token, forKey: action.storageKey)
+        yadeaKeyValueLabels[action]?.text = token.isEmpty ? CWL("未绑定") : token
+        yadeaKeyButtons[action]?.menu = UIMenu(children: yadeaKeyMenuChildren(for: action, field: field))
+        saveHeadUnitOutput()
+        reloadVisibleSettings()
+    }
+
+    private func promptManualYadeaKey(_ action: YadeaKeyAction, field: UITextField) {
+        let alert = UIAlertController(title: action.title,
+                                      message: CWL("十六进制，可写 1A 01 00、0x1a,0x01 或 1a0100。"),
+                                      preferredStyle: .alert)
+        alert.addTextField { text in
+            text.text = field.text
+            text.placeholder = CWL("如 1A 01")
+            text.autocapitalizationType = .allCharacters
+            text.autocorrectionType = .no
+            text.spellCheckingType = .no
+            text.keyboardType = .asciiCapable
+        }
+        alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
+        alert.addAction(UIAlertAction(title: CWL("保存"), style: .default) { [weak self] _ in
+            let token = (alert.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            self?.bindYadeaKey(action, field: field, token: token)
+        })
+        (settingsNavigation ?? self).present(alert, animated: true)
+    }
+
+    private func clearYadeaKeyBindings() {
+        for (action, field) in yadeaKeyFields {
+            field.text = ""
+            UserDefaults.standard.set("", forKey: action.storageKey)
+            yadeaKeyValueLabels[action]?.text = CWL("未绑定")
+            yadeaKeyButtons[action]?.menu = UIMenu(children: yadeaKeyMenuChildren(for: action, field: field))
+        }
+        saveHeadUnitOutput()
+        reloadVisibleSettings()
+    }
+
+    /// 收到仪表上行帧：最近优先、去重、最多 8 条。
+    /// 仪表上行可能高达 10 FPS，所以只有列表真的变了、且设置页处于打开状态时才重建菜单。
+    private func recordYadeaUplink(_ token: String) {
+        let clean = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        if yadeaCapturedKeys.first == clean { return }
+        let previous = yadeaCapturedKeys
+        yadeaCapturedKeys.removeAll { $0 == clean }
+        yadeaCapturedKeys.insert(clean, at: 0)
+        if yadeaCapturedKeys.count > 8 { yadeaCapturedKeys = Array(yadeaCapturedKeys.prefix(8)) }
+        UserDefaults.standard.set(yadeaCapturedKeys, forKey: "yadeaCapturedKeys")
+        guard yadeaCapturedKeys != previous,
+              settingsNavigation?.viewIfLoaded?.window != nil else { return }
+        for (action, field) in yadeaKeyFields {
+            yadeaKeyButtons[action]?.menu = UIMenu(children: yadeaKeyMenuChildren(for: action, field: field))
+        }
     }
 
     private func configureYadeaControls() {
@@ -3300,30 +3429,23 @@ extension ReceiverViewController {
                                           YadeaFraming.safeInsetRange.upperBound))
         yadeaSafeSlider.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
 
+        // 按键绑定值仍存在 UITextField 里（便于复用 yadeaKeyMapValues / 持久化），
+        // 但界面上不再直接显示输入框，改由「选择」菜单点选或手动输入弹窗写入。
+        yadeaCapturedKeys = (defaults.array(forKey: "yadeaCapturedKeys") as? [String]) ?? []
         for action in YadeaKeyAction.allCases {
             let field = UITextField()
             field.text = defaults.string(forKey: action.storageKey) ?? ""
-            field.placeholder = CWL("如 1A 01")
-            field.autocorrectionType = .no
-            field.autocapitalizationType = .allCharacters
-            field.spellCheckingType = .no
-            field.smartQuotesType = .no
-            field.smartDashesType = .no
-            field.keyboardType = .asciiCapable
-            field.accessibilityLabel = action.title
-            field.addTarget(self, action: #selector(saveHeadUnitOutput), for: .editingDidEnd)
             yadeaKeyFields[action] = field
         }
-        for field in [yadeaAddressField] + Array(yadeaKeyFields.values) {
-            field.returnKeyType = .done
-            field.addTarget(field, action: #selector(UIResponder.resignFirstResponder), for: .editingDidEndOnExit)
-            if field.inputAccessoryView == nil {
-                let toolbar = UIToolbar()
-                toolbar.items = [.flexibleSpace(), UIBarButtonItem(systemItem: .done,
-                    primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
-                toolbar.sizeToFit()
-                field.inputAccessoryView = toolbar
-            }
+        yadeaAddressField.returnKeyType = .done
+        yadeaAddressField.addTarget(yadeaAddressField, action: #selector(UIResponder.resignFirstResponder),
+                                    for: .editingDidEndOnExit)
+        if yadeaAddressField.inputAccessoryView == nil {
+            let toolbar = UIToolbar()
+            toolbar.items = [.flexibleSpace(), UIBarButtonItem(systemItem: .done,
+                primaryAction: UIAction { [weak self] _ in self?.yadeaAddressField.resignFirstResponder() })]
+            toolbar.sizeToFit()
+            yadeaAddressField.inputAccessoryView = toolbar
         }
         refreshYadeaFramingLabels()
     }

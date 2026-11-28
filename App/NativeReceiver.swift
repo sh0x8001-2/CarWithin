@@ -65,6 +65,8 @@ final class NativeReceiver {
     private let yadea = YadeaOutput()
     private let yadeaBLE = YadeaBLEScanner()
     var onYadeaState: ((String) -> Void)?
+    /// 仪表上行帧（十六进制串），供设置页列出按键候选供用户点选。
+    var onYadeaUplink: ((String) -> Void)?
     var onMotorcycleState: ((String) -> Void)?
     private let motorcycle = MotorcycleOutput(name: "motorcycle")
     private let motorcyclePXC = CfmotoOutput(name: "motorcycle-pxc")
@@ -205,6 +207,7 @@ final class NativeReceiver {
                         onState: { [weak self] in self?.onYadeaState?($0) },
                         onLog: { [weak self] in self?.log($0) },
                         onKey: { [weak self] in self?.handleYadeaKey($0) },
+                        onUplink: { [weak self] in self?.onYadeaUplink?($0) },
                         requestKeyframe: { [weak self] in self?.requestKeyFrame(reason: CWL("雅迪解码恢复")) })
                     if configuration.yadeaBLEEnabled { self.yadeaBLE.start { [weak self] in self?.log($0) } }
                 } else {

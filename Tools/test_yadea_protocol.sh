@@ -79,6 +79,16 @@ checks = [
      and 'fitMode: YadeaFitMode(rawValue' in nr and 'safeInsetPercent:' in nr),
     ('native updateYadeaFraming new signature', 'updateYadeaFraming(scalePercent: Int, verticalPercent: Int,' in nr),
     ('VC calls new updateYadeaFraming', 'safeInsetPercent: yadeaSafePercent)' in vc),
+    # 诊断日志：会话参数写日志 + JPEG 编码失败不再静默。
+    ('output logs framing summary', 'framingSummary(size: size)' in out and '雅迪取景：画布' in out),
+    ('output logs encode failure', 'JPEG 编码失败' in out and 'lastEncodeFailureLog' in out),
+    # 按键点选：上行帧回调 → VC 捕获列表 → 菜单选择。
+    ('output uplink callback', 'onUplink' in out and 'reportUplink' in out),
+    ('native forwards uplink', 'onYadeaUplink' in nr and 'onUplink: { [weak self] in self?.onYadeaUplink?($0) }' in nr),
+    ('VC records uplink', 'receiver.onYadeaUplink' in vc and 'func recordYadeaUplink' in vc),
+    ('VC key picker menu', 'yadeaKeyMenuChildren' in vc and 'showsMenuAsPrimaryAction' in vc),
+    ('VC key capture buffer', 'yadeaCapturedKeys' in vc and 'yadeaKeyButtons' in vc),
+    ('VC manual key entry', 'promptManualYadeaKey' in vc and 'bindYadeaKey' in vc),
     ('project includes all 4 files', all(f'App/Yadea{n}.swift' in pbx for n in ['Protocol','Output','KeyMap','BLEScanner'])),
 ]
 for name, ok in checks:

@@ -52,10 +52,12 @@ final class YadeaOutput {
     func start(localAddress: String, targetAddress: String, keyMap: YadeaKeyMap,
                framing: YadeaFraming = YadeaFraming(),
                onState: @escaping (String) -> Void, onLog: @escaping (String) -> Void,
-               onKey: @escaping (YadeaKeyAction) -> Void, requestKeyframe: @escaping () -> Void) {
+               onKey: @escaping (YadeaKeyAction) -> Void,
+               onUplink: ((String) -> Void)? = nil,
+               requestKeyframe: @escaping () -> Void) {
         stop()
         let next = Session(queue: queue, keyMap: keyMap, framing: framing, onState: onState, onLog: onLog,
-                           onKey: onKey, requestKeyframe: requestKeyframe)
+                           onKey: onKey, onUplink: onUplink, requestKeyframe: requestKeyframe)
         session = next
         queue.async { next.start(localAddress, targetAddress) }
     }
@@ -85,6 +87,8 @@ final class YadeaOutput {
         let onState: (String) -> Void
         let onLog: (String) -> Void
         let onKey: (YadeaKeyAction) -> Void
+        /// 仪表上行的原始帧（十六进制串），供设置页「选择」按钮列出候选按键。
+        let onUplink: ((String) -> Void)?
         let requestKeyframe: () -> Void
         private let lock = NSLock()
         private var cancelled = false
@@ -137,6 +141,8 @@ final class YadeaOutput {
         private enum Phase { case connecting, negotiating, running, waiting }
         private var phase = Phase.connecting
         private var negotiatedAt = 0.0
+        /// JPEG 编码失败日志的节流时间戳。
+        private var lastEncodeFailureLog = -Double.infinity
         /// 自动重连：仪表断电或 Wi-Fi 切换后不结束会话，退避重试直到重新接上。
         private var attempt = 0
         private var retryDelay = 2.0
@@ -145,6 +151,7 @@ final class YadeaOutput {
         init(queue: DispatchQueue, keyMap: YadeaKeyMap, framing: YadeaFraming,
              onState: @escaping (String) -> Void,
              onLog: @escaping (String) -> Void, onKey: @escaping (YadeaKeyAction) -> Void,
+             onUplink: ((String) -> Void)? = nil,
              requestKeyframe: @escaping () -> Void) {
             self.queue = queue
             self.keyMap = keyMap
@@ -152,6 +159,7 @@ final class YadeaOutput {
             self.onState = onState
             self.onLog = onLog
             self.onKey = onKey
+            self.onUplink = onUplink
             self.requestKeyframe = requestKeyframe
         }
 
@@ -351,10 +359,18 @@ final class YadeaOutput {
                 // 所以先过一遍用户映射，命中了就执行，不命中才当状态记一行。
                 if fireKey(type: type, payload: payload) { return }
                 let token = YadeaKeyMap.token(type: type, payload: payload, limit: 12)
+                reportUplink(token)
                 if seenTokens.insert(token).inserted { onLog("仪表上报 \(token)（结束／状态／帧率应答）") }
             default:
                 handleUnmapped(type: type, payload: payload)
             }
+        }
+
+        /// 把上行帧转给设置页，作为「按键候选」列出，用户点选即可绑定，不必手抄十六进制。
+        /// 只转发，不做去重 —— 去重和排序在 UI 侧做，因为要区分「这次会话新出现的」。
+        private func reportUplink(_ token: String) {
+            guard let onUplink else { return }
+            DispatchQueue.main.async { onUplink(token) }
         }
 
         /// 把无法组成标准帧的字节集中报一次。仪表若用别的封装回传按键，会在这里露出来。
@@ -375,8 +391,9 @@ final class YadeaOutput {
         private func handleUnmapped(type: UInt8, payload: [UInt8]) {
             if fireKey(type: type, payload: payload) { return }
             let token = YadeaKeyMap.token(type: type, payload: payload, limit: 12)
+            reportUplink(token)
             guard seenTokens.insert(token).inserted else { return }
-            onLog("仪表上行 \(token)（未映射：把这串填进「仪表按键」里对应动作即可）")
+            onLog("仪表上行 \(token)（未映射：在设置页「仪表按键」点「选择」即可绑定）")
         }
 
         /// 命中用户映射就执行并返回 true；150 毫秒内同一动作只认一次。
@@ -471,6 +488,23 @@ final class YadeaOutput {
             let size = canvasSize
             let fit = framing.fitMode == .contain ? "等比完整" : "铺满裁切"
             report("正在投屏 · \(size.width)×\(size.height)（\(fit) · 留白 \(framing.safeInsetPercent)%）· JPEG\(zoom)")
+            onLog(framingSummary(size: size))
+        }
+
+        /// 把当前取景参数写成一行日志，便于事后核对「当时用的是哪一档」。
+        /// `report(...)` 只推 UI 状态、不进历史日志，排查时查不到，所以这里单独写一条。
+        private func framingSummary(size: (width: Int, height: Int)) -> String {
+            let canvas: String
+            switch framing.canvasMode {
+            case .negotiated: canvas = "0x20 回报"
+            case .twoToOne: canvas = "2:1 档"
+            case .sixteenByNine: canvas = "16:9 档"
+            }
+            let fit = framing.fitMode == .contain ? "等比完整" : "铺满裁切"
+            let vertical = framing.verticalPercent == 0 ? "居中"
+                : (framing.verticalPercent < 0 ? "偏上 \(framing.verticalPercent)" : "偏下 \(framing.verticalPercent)")
+            return "雅迪取景：画布 \(size.width)×\(size.height)（\(canvas)）· \(fit)"
+                + " · 留白 \(framing.safeInsetPercent)% · 缩放 \(framing.scalePercent)% · \(vertical)"
         }
 
         private func runFrameAndHeartbeat(now: Double) {
@@ -494,7 +528,15 @@ final class YadeaOutput {
             // 画布由 0x20 回报 + 比例档位决定；画面等比缩放进「四周留白」后的安全框，
             // 让开仪表固件绘制的 HUD。默认等比完整，整帧图标不会被裁切或拉伸。
             let size = canvasSize
-            guard let jpeg = encodeJPEG(latest, width: size.width, height: size.height) else { return }
+            guard let jpeg = encodeJPEG(latest, width: size.width, height: size.height) else {
+                // 编码失败以前是静默 return，屏幕上只是「不动」，日志里查不到原因。
+                // 这里按 4 秒节流记一条，带上当前画布尺寸，便于判断是不是某档画布出的问题。
+                if now - lastEncodeFailureLog >= 4 {
+                    lastEncodeFailureLog = now
+                    onLog("雅迪：JPEG 编码失败（画布 \(size.width)×\(size.height)），本轮已跳帧")
+                }
+                return
+            }
             let timestamp = UInt32(Int64(Date().timeIntervalSince1970 * 1000) & 0xFFFFFFFF)
             let frames = YadeaProtocol.buildImageFrames(image: YadeaProtocol.bytes(jpeg), imageSeq: imageSequence,
                                                         timestamp: timestamp)

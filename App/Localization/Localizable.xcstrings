@@ -23338,6 +23338,193 @@
           }
         }
       }
+    },
+    "按键怎么绑" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to bind keys"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按键怎么绑"
+          }
+        }
+      }
+    },
+    "先启动投屏，按一下车把按键；设置页这里会自动出现捕获到的上行帧，点「选择」直接挑一条即可，不必手抄十六进制。也可选「手动输入」自己填。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start projection first, then press a handlebar key. The frames captured from the dashboard appear here automatically; tap Choose and pick one — no need to copy hex by hand. You can also use Manual input."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先启动投屏，按一下车把按键；设置页这里会自动出现捕获到的上行帧，点「选择」直接挑一条即可，不必手抄十六进制。也可选「手动输入」自己填。"
+          }
+        }
+      }
+    },
+    "不选则不响应仪表按键。点「选择」从投屏时捕获的上行帧里挑，或手动输入（支持 1A 01 00、0x1a,0x01、1a0100）。选完立即生效。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbound actions ignore dashboard keys. Tap Choose to pick from frames captured while projecting, or enter hex manually (1A 01 00, 0x1a,0x01 or 1a0100). Takes effect immediately."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不选则不响应仪表按键。点「选择」从投屏时捕获的上行帧里挑，或手动输入（支持 1A 01 00、0x1a,0x01、1a0100）。选完立即生效。"
+          }
+        }
+      }
+    },
+    "未绑定" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbound"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未绑定"
+          }
+        }
+      }
+    },
+    "手动输入…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual input…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手动输入…"
+          }
+        }
+      }
+    },
+    "捕获到的上行帧" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captured uplink frames"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捕获到的上行帧"
+          }
+        }
+      }
+    },
+    "清除这一项" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear this binding"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除这一项"
+          }
+        }
+      }
+    },
+    "清除全部按键绑定" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear all key bindings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除全部按键绑定"
+          }
+        }
+      }
+    },
+    "还没有捕获到按键，先启动投屏按一下车把" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No keys captured yet — start projection and press a handlebar key"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有捕获到按键，先启动投屏按一下车把"
+          }
+        }
+      }
+    },
+    "十六进制，可写 1A 01 00、0x1a,0x01 或 1a0100。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hex format: 1A 01 00, 0x1a,0x01 or 1a0100."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "十六进制，可写 1A 01 00、0x1a,0x01 或 1a0100。"
+          }
+        }
+      }
+    },
+    "保存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
