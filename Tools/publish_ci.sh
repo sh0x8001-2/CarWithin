@@ -9,8 +9,8 @@
 # 说明：
 #   - 推送到独立分支 yadea-5inch-ios，**不动 fork 的 main**（fork main 有独立提交，与上游基线分叉）。
 #   - 本机代理只放行 api.github.com；git push 需要 unset HTTPS_PROXY/HTTP_PROXY 走直连（已验证可通）。
-#   - GitHub 对 fork 默认禁用 Actions，需先在网页启用，脚本会检测并提示。
-#   - workflow_dispatch 要求 workflow 文件存在于目标 ref；本分支已包含 .github/workflows/ios-build.yml。
+#   - 若 fork 的 Actions 被禁用，需在网页 settings/actions 启用；dispatch 返回 403 时脚本会提示。
+#   - workflow_dispatch 需要 Actions:write；workflow 通常需在默认分支注册过一次，404 时脚本会给出建议。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,13 +38,13 @@ api() { # method, path, [json]
   fi
 }
 
-echo "== 1/5 校验 token 与仓库权限 =="
+echo "== 1/6 校验 token 与仓库权限 =="
 ME=$(curl -sS --max-time 30 -H "$auth_header" "https://api.github.com/user" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("login","?"))')
 PERM=$(api GET "" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("push="+str(d.get("permissions",{}).get("push"))+" admin="+str(d.get("permissions",{}).get("admin")))')
 echo "  认证账号: $ME | 仓库权限: $PERM"
 [[ "$ME" == "$OWNER" ]] || echo "  警告: token 所属账号不是 $OWNER，请确认有写权限"
 
-echo "== 2/5 检查目标分支是否已存在 =="
+echo "== 2/6 检查目标分支是否已存在 =="
 EXISTING=$(api GET "/git/ref/heads/$BRANCH" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("object",{}).get("sha",""))' 2>/dev/null || true)
 if [[ -n "$EXISTING" ]]; then
   echo "  分支已存在 ($EXISTING)。将尝试更新（不使用 --force，非快进会失败并保留远端历史）。"
@@ -52,18 +52,28 @@ else
   echo "  分支不存在，将新建（不影响 main）。"
 fi
 
-echo "== 3/5 git push（绕开代理直连）=="
+echo "== 3/6 git push（绕开代理直连）=="
 LOCAL=$(git rev-parse HEAD)
 echo "  本地提交: $(git log -1 --oneline)"
 # token 放在 Authorization 头里，不写进 remote URL / 进程参数
 BASIC=$(printf '%s:%s' "$OWNER" "$TOKEN" | base64 | tr -d '\n')
-env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
+if PUSH_OUT=$(env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
+                -u ALL_PROXY -u all_proxy \
   git -c "http.extraHeader=Authorization: Basic $BASIC" \
       -c "http.version=HTTP/1.1" \
-      push "$REMOTE" "HEAD:refs/heads/$BRANCH"
-echo "  已推送 $LOCAL -> $BRANCH"
+      push "$REMOTE" "HEAD:refs/heads/$BRANCH" 2>&1); then
+  echo "  已推送 $LOCAL -> $BRANCH"
+else
+  printf '%s\n' "$PUSH_OUT" | tail -20
+  echo ""
+  echo "  推送失败排查："
+  echo "   - 403 Permission ... denied → PAT 的 Contents 权限必须是 Read and Write，且仓库范围包含本 fork"
+  echo "   - refusing to allow ... workflow ... → PAT 的 Workflows 权限必须是 Read and Write"
+  echo "   - non-fast-forward → 远端分支有独立提交，脚本不使用 --force，需人工处理"
+  exit 1
+fi
 
-echo "== 4/5 确认 workflow 文件已随分支推送 =="
+echo "== 4/6 确认 workflow 文件已随分支推送 =="
 # 细粒度 PAT 通常无权读取 /actions/permissions（仓库管理端点，会返回 403），
 # 因此不依赖它判断，改为确认分支上的 workflow 文件，再以 dispatch 的 HTTP 状态码为准。
 CONTENT_RESP=$(curl -sS --max-time 30 -w '\n%{http_code}' \
@@ -77,7 +87,7 @@ if [[ "$CONTENT_CODE" != "200" ]]; then
 fi
 echo "  已确认 .github/workflows/$WORKFLOW 存在于 $BRANCH"
 
-echo "== 5/5 触发 workflow_dispatch =="
+echo "== 5/6 触发 workflow_dispatch =="
 DISPATCH_RESP=$(curl -sS --max-time 30 -w '\n%{http_code}' -X POST \
   -H "$auth_header" -H 'Accept: application/vnd.github+json' \
   -H 'Content-Type: application/json' \
@@ -86,14 +96,17 @@ DISPATCH_RESP=$(curl -sS --max-time 30 -w '\n%{http_code}' -X POST \
 DISPATCH_CODE="${DISPATCH_RESP##*$'\n'}"
 DISPATCH_BODY="${DISPATCH_RESP%$'\n'*}"
 case "$DISPATCH_CODE" in
-  204)
-    echo "  已触发 (204 No Content)"
+  200|204)
+    echo "  已触发 (HTTP $DISPATCH_CODE)"
+    if [[ -n "$DISPATCH_BODY" ]]; then
+      printf '%s' "$DISPATCH_BODY" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("  run:", d.get("html_url") or d.get("run_url") or d.get("workflow_run_id",""))' 2>/dev/null || true
+    fi
     ;;
   403)
     echo "  ⚠️ HTTP 403，无法触发：${DISPATCH_BODY}"
     echo ""
     echo "  常见原因（按概率）："
-    echo "   1) fork 默认禁用 Actions → 打开 https://github.com/${OWNER}/${REPO}/settings/actions"
+    echo "   1) fork 的 Actions 被禁用 → 打开 https://github.com/${OWNER}/${REPO}/settings/actions"
     echo "      General → Actions permissions → Allow all actions and reusable workflows，保存后重跑本脚本"
     echo "   2) fine-grained PAT 缺少 Actions 写权限 → PAT 设置页把 Actions 设为 Read and Write"
     echo "  （代码已推送成功，仅差这一步）"
@@ -101,8 +114,9 @@ case "$DISPATCH_CODE" in
     ;;
   404)
     echo "  ⚠️ HTTP 404：${DISPATCH_BODY}"
-    echo "     多半是 workflow 未在该 ref 注册，或 fork 的 Actions 未启用。"
-    echo "     请打开 https://github.com/${OWNER}/${REPO}/settings/actions 启用后重跑本脚本。"
+    echo "     workflow_dispatch 要求该 workflow 已被 GitHub 注册（通常需在默认分支存在过一次）。"
+    echo "     可选处理：把 fork 的默认分支临时切到 $BRANCH，或在 main 上也放一份 ios-build.yml。"
+    echo "     另外请确认 https://github.com/${OWNER}/${REPO}/settings/actions 已允许 Actions。"
     exit 1
     ;;
   *)
@@ -110,6 +124,30 @@ case "$DISPATCH_CODE" in
     exit 1
     ;;
 esac
+
+echo ""
+echo "== 6/6 确认 run 已创建 =="
+sleep 3
+RUNS_RESP=$(curl -sS --max-time 30 -w '\n%{http_code}' \
+  -H "$auth_header" -H 'Accept: application/vnd.github+json' \
+  "$API/actions/workflows/$WORKFLOW/runs?per_page=1")
+RUNS_CODE="${RUNS_RESP##*$'\n'}"
+RUNS_BODY="${RUNS_RESP%$'\n'*}"
+if [[ "$RUNS_CODE" == "200" ]]; then
+  printf '%s' "$RUNS_BODY" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+runs=d.get("workflow_runs",[])
+if not runs:
+    print("  暂无 run 记录：请确认 fork 的 Actions 已启用（settings/actions）")
+else:
+    r=runs[0]
+    print("  最新 run: #%s | %s | %s" % (r.get("run_number","?"), r.get("status"), r.get("conclusion") or "running"))
+    print("  链接: %s" % r.get("html_url",""))
+' 2>/dev/null || echo "  run 列表解析失败（不影响触发）"
+else
+  echo "  查询 runs 返回 HTTP $RUNS_CODE（不影响已触发的编译）"
+fi
 echo ""
 echo "完成。查看编译进度: https://github.com/${OWNER}/${REPO}/actions/workflows/$WORKFLOW"
 echo "产物下载: 该次 run 页面底部 Artifacts → CarWithin-unsigned-ipa"
