@@ -454,6 +454,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if !running { modeChanged() }
+        // 冷启动时 URL 已在 scene(_:willConnectTo:) 里排队，等界面就绪再执行。
+        if let pending = pendingDeepLinkAction {
+            pendingDeepLinkAction = nil
+            performDeepLink(pending)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdates(manual: false)
         }
@@ -1723,6 +1728,54 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             log(CWL("无法保存身份导入结果：{1}", [String(describing: error.localizedDescription)]))
         }
     }
+    /// 深链动作：`carwithin://start` 启动、`carwithin://stop` 停止、`carwithin://toggle` 切换。
+    private enum DeepLinkAction { case start, stop, toggle }
+
+    /// 冷启动时 scene 先于 viewDidAppear 收到 URL，先存起来，等界面就绪再执行。
+    private var pendingDeepLinkAction: DeepLinkAction?
+
+    /// 供 SceneDelegate 调用的入口。
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme?.lowercased() == "carwithin" else { return }
+        let verb = (url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")))
+            .lowercased()
+        let action: DeepLinkAction
+        switch verb {
+        case "start", "open", "run", "": action = .start
+        case "stop", "close": action = .stop
+        case "toggle": action = .toggle
+        default:
+            log(CWL("未知的 CarWithin 链接：{1}", [String(describing: url.absoluteString)]))
+            return
+        }
+        // 界面还没出现（冷启动）时排队，避免在 viewDidLoad 之前就去碰 UI 与网络。
+        guard isViewLoaded, view.window != nil else {
+            pendingDeepLinkAction = action
+            return
+        }
+        performDeepLink(action)
+    }
+
+    private func performDeepLink(_ action: DeepLinkAction) {
+        switch action {
+        case .start:
+            // 已经启动或正在等网络时保持原状，重复触发不会重连。
+            guard !running, !waitingForNetwork else {
+                log(CWL("深链：已在运行，忽略重复的启动请求"))
+                return
+            }
+            log(CWL("深链：carwithin://start 触发启动本机 CarPlay"))
+            toggleReceiver()
+        case .stop:
+            guard running || waitingForNetwork else { return }
+            log(CWL("深链：carwithin://stop 触发停止"))
+            toggleReceiver()
+        case .toggle:
+            log(CWL("深链：carwithin://toggle 触发切换"))
+            toggleReceiver()
+        }
+    }
+
     @objc private func toggleReceiver() {
         if running || waitingForNetwork { stop(); return }
         if !restartingAutomatically { networkRestartCount = 0 }

@@ -12,6 +12,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    /// 方便取到根控制器来接收深链。
+    private var receiver: ReceiverViewController? {
+        (window?.rootViewController as? UINavigationController)?.viewControllers.first as? ReceiverViewController
+    }
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
@@ -26,5 +30,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         self.window = window
+        // 冷启动：`carwithin://start` 会在这里带进来，先交由控制器排队，等界面就绪执行。
+        for context in connectionOptions.urlContexts {
+            receiver?.handleDeepLink(context.url)
+        }
+    }
+
+    /// App 已在运行时被 URL 唤起。
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for context in URLContexts {
+            receiver?.handleDeepLink(context.url)
+        }
     }
 }

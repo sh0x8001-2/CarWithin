@@ -43,6 +43,8 @@ nine = pathlib.Path('App/NinebotOutput.swift').read_text()
 proto = pathlib.Path('App/YadeaProtocol.swift').read_text()
 out = pathlib.Path('App/YadeaOutput.swift').read_text()
 pbx = pathlib.Path('TDSCarKit.xcodeproj/project.pbxproj').read_text()
+plist = pathlib.Path('App/Info.plist').read_text()
+app = pathlib.Path('App/AppDelegate.swift').read_text()
 checks = [
     ('YadeaOutput is independent', 'mode == .yadeaFiveInch' not in nine and 'YadeaFormat' not in nine),
     ('old YadeaProfile model removed', not pathlib.Path('App/YadeaProfile.swift').exists()),
@@ -89,6 +91,12 @@ checks = [
     ('VC key picker menu', 'yadeaKeyMenuChildren' in vc and 'showsMenuAsPrimaryAction' in vc),
     ('VC key capture buffer', 'yadeaCapturedKeys' in vc and 'yadeaKeyButtons' in vc),
     ('VC manual key entry', 'promptManualYadeaKey' in vc and 'bindYadeaKey' in vc),
+    # 快捷指令自动化：必须注册 URL scheme，并在 SceneDelegate 里接住冷/热启动的 URL。
+    ('Info.plist registers carwithin scheme', 'CFBundleURLSchemes' in plist and '<string>carwithin</string>' in plist),
+    ('SceneDelegate handles cold start URL', 'connectionOptions.urlContexts' in app and 'handleDeepLink' in app),
+    ('SceneDelegate handles warm URL', 'openURLContexts' in app),
+    ('VC deep link router', 'func handleDeepLink' in vc and 'DeepLinkAction' in vc),
+    ('VC deep link start is idempotent', '深链：已在运行，忽略重复的启动请求' in vc),
     ('project includes all 4 files', all(f'App/Yadea{n}.swift' in pbx for n in ['Protocol','Output','KeyMap','BLEScanner'])),
 ]
 for name, ok in checks:

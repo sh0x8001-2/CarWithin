@@ -161,6 +161,9 @@ Join the dashboard Wi-Fi hotspot (named like `AP YD...`) on the iPhone, **fully 
 
 Audio stays on the iPhone or Bluetooth and touch is handled on the phone. Frame layout, command bytes, CRC16, chunk format, verification scope and known differences are documented in [Yadea 6-inch adaptation](docs/雅迪6寸屏适配-20261128.md).
 
+**Shortcuts auto-start**: the app registers the `carwithin://` scheme. In Shortcuts → Automation → Wi-Fi (pick the dashboard hotspot) → Joined, add an "Open URL" action with `carwithin://start` to start automatically (`stop` / `toggle` also work). Use "Open URL", not "Open App"; automation brings the app to the foreground rather than starting it silently in the background.
+
+
 **Verification scope**: 100 protocol unit checks (including `canvasSize` / `fitGeometry` aspect-fit geometry), syntax parsing of every changed file plus cross-file typecheck of the logic layer, and output-number / 30 wiring static checks all pass; both the upstream implementation and the user's real device have completed handshake and picture. This machine has no iOS SDK or XCTest; the full iOS build is done by GitHub Actions in the cloud. Other firmware, other panel sizes and the device-password path still need road testing.
 
 ### ANT BMS battery cards

@@ -23525,6 +23525,91 @@
           }
         }
       }
+    },
+    "未知的 CarWithin 链接：{1}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown CarWithin link: {1}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未知的 CarWithin 链接：{1}"
+          }
+        }
+      }
+    },
+    "深链：carwithin://start 触发启动本机 CarPlay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep link: carwithin://start starts local CarPlay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深链：carwithin://start 触发启动本机 CarPlay"
+          }
+        }
+      }
+    },
+    "深链：carwithin://stop 触发停止" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep link: carwithin://stop stops it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深链：carwithin://stop 触发停止"
+          }
+        }
+      }
+    },
+    "深链：carwithin://toggle 触发切换" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep link: carwithin://toggle toggles it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深链：carwithin://toggle 触发切换"
+          }
+        }
+      }
+    },
+    "深链：已在运行，忽略重复的启动请求" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deep link: already running, ignoring duplicate start"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深链：已在运行，忽略重复的启动请求"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
