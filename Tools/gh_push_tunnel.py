@@ -78,43 +78,71 @@ def probe(ip, auth, timeout=8):
         return False
 
 
+def _log(msg):
+    print("[tunnel] " + msg, file=sys.stderr, flush=True)
+
+
 class TunnelHandler(socketserver.BaseRequestHandler):
     """只处理 CONNECT，把流量原样转发到 TARGET_IP:443。"""
 
     target_ip = ""
 
     def handle(self):
+        try:
+            self._relay()
+        except Exception as exc:
+            _log("handler error: %r" % (exc,))
+            import traceback
+            traceback.print_exc()
+
+    def _relay(self):
         data = b""
         while b"\r\n\r\n" not in data:
             chunk = self.request.recv(4096)
             if not chunk:
+                _log("client closed before CONNECT header")
                 return
             data += chunk
         first_line = data.split(b"\r\n", 1)[0]
+        _log("first line: %s" % first_line.decode(errors="replace"))
         if not first_line.startswith(b"CONNECT "):
+            _log("non-CONNECT request -> 405")
             self.request.sendall(b"HTTP/1.1 405 Method Not Allowed\r\n\r\n")
             return
         try:
             upstream = socket.create_connection((type(self).target_ip, 443), timeout=15)
-        except Exception:
+        except Exception as exc:
+            _log("upstream connect failed: %r" % (exc,))
             self.request.sendall(b"HTTP/1.1 502 Bad Gateway\r\n\r\n")
             return
+        _log("upstream connected %s:443" % type(self).target_ip)
         self.request.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
         extra = data.split(b"\r\n\r\n", 1)[1]
         if extra:
             upstream.sendall(extra)
+        _log("200 sent, pipelined bytes=%d" % len(extra))
         socks = [self.request, upstream]
+        c2s = s2c = 0
         try:
             while True:
                 readable, _, _ = select.select(socks, [], [], 120)
                 if not readable:
+                    _log("select idle timeout (c2s=%d s2c=%d)" % (c2s, s2c))
                     break
                 for conn in readable:
                     payload = conn.recv(65536)
                     if not payload:
+                        _log("recv empty on %s, closing (c2s=%d s2c=%d)" % (
+                            "upstream" if conn is upstream else "client", c2s, s2c))
                         return
-                    (upstream if conn is self.request else self.request).sendall(payload)
+                    if conn is self.request:
+                        c2s += len(payload)
+                        upstream.sendall(payload)
+                    else:
+                        s2c += len(payload)
+                        self.request.sendall(payload)
         finally:
+            _log("relay finished (c2s=%d s2c=%d)" % (c2s, s2c))
             upstream.close()
 
 

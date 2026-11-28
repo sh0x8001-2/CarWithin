@@ -3223,7 +3223,7 @@ extension ReceiverViewController {
         return [
             SettingsSection(headUnitOutput.selectedTitle, footer: CWL("让 iPhone 加入仪表 Wi-Fi，在仪表上打开投屏后启动 CarPlay。留空 IP 时自动取同网段网关 .1；仪表只认自己的地址时请手动填写。启动前请在后台关闭车厂官方 App，它会和本应用抢同一条 TCP 8888 通道。"), [
                 .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: CWL("留空自动取网关 .1")),
-                .info(CWL("投屏规格"), "800×480 · JPEG · 0x20 协商 · 默认 10 FPS"),
+                .info(CWL("投屏规格"), "800×400 · JPEG · 0x20 协商 · 默认 10 FPS"),
                 .note(yadeaStatus),
                 .guide(CWL("按键怎么填"), icon: ("keyboard", .systemBlue),
                     CWL("投屏时按一下车把按键，日志里会出现「仪表上行 1A 01 00」这样的十六进制串，把它填进下面「仪表按键」对应动作，改完立即生效。"))

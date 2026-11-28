@@ -3,10 +3,13 @@ import Darwin
 import Foundation
 import ImageIO
 
-/// 铺满全屏的取景参数。
+/// 铺满仪表投屏画面区的取景参数。
 ///
-/// 仪表回报的可投区比整块面板矮（800×384 vs 800×480），按「等比铺满 + 居中裁切」送整高，
-/// 再用这两个值微调：缩放决定画面放多大，偏移决定裁掉的上边多还是下边多。
+/// 5 寸仪表物理面板是 800×480，上下各 40px 由仪表固件绘制状态栏与信息条，
+/// 留给投屏的画面区是 800×400（见 yadea-screen-helper 的 usage.txt；
+/// 0x20 回报的 384 只是仪表内部可投区度量，不作出图高度）。
+/// 按「等比铺满 + 居中裁切」送 800×400，再用这两个值微调：
+/// 缩放决定画面放多大，偏移决定裁掉的上边多还是下边多。
 struct YadeaFraming: Equatable {
     /// 100 = 刚好铺满目标框；< 100 画面缩小（四周留黑）；> 100 further 放大（裁掉更多）。
     var scalePercent: Int = 100
@@ -116,10 +119,14 @@ final class YadeaOutput {
         private var nextFrameAt = 0.0
         private var status = ""
 
-        /// 仪表面板物理高度。0x20 只回报中间可用的投屏区（800×384），
-        /// 上下各 48px 由仪表绘制状态栏与 Logo；整块面板实际是 800×480。
-        /// 实验：按整高投送，验证仪表是否支持把这两条半透明叠加在画面上。
-        private let panelHeight = 480
+        /// 5 寸仪表投屏画面区高度：物理面板 800×480，上下各 40px 是仪表固化的
+        /// 状态栏 / 信息条（顶部蓝牙·时间·档位，底部里程·电量·小计里程），
+        /// 左右还有竖排状态图标带——这些 HUD 由仪表固件绘制，App 侧无法去掉。
+        /// 官方 Android helper 的 usage.txt 明确：5 寸按 800×400 出图，
+        /// 车机回报的 384 不影响，不会凭空多出上下黑边。
+        /// 早期版本误按 480 整高投送，仪表只能把画面等比缩小塞进 400 高画面区，
+        /// 左右空出约 66–80px 被侧栏占掉，看起来就是「中间一块、不是全屏」。
+        private let canvasHeight = 400
 
         private enum Phase { case connecting, negotiating, running, waiting }
         private var phase = Phase.connecting
@@ -455,7 +462,7 @@ final class YadeaOutput {
             nextFrameAt = now
             nextHeartbeat = now
             let zoom = framing.scalePercent == 100 ? "" : " · 缩放 \(framing.scalePercent)%"
-            report("正在投屏 · \(navConfig.width)×\(panelHeight)（铺满）· JPEG\(zoom)")
+            report("正在投屏 · \(navConfig.width)×\(canvasHeight)（铺满画面区）· JPEG\(zoom)")
         }
 
         private func runFrameAndHeartbeat(now: Double) {
@@ -476,10 +483,11 @@ final class YadeaOutput {
             guard let latest, fresh || now - lastFrame >= 0.5 else { return }
             lastFrame = now
             fresh = false
-            // 实验：仪表 0x20 回报的投屏区高度是 384（上下各留 48px 画状态栏和 Logo），
-            // 但官方投屏时这两条是半透明叠加在画面上的，说明投屏层其实能铺满 480。
-            // 这里忽略回报高度，按物理面板整高投送，验证仪表是否支持全屏模式。
-            let targetHeight = panelHeight
+            // 按 5 寸仪表实际画面区 800×400 出图：宽度与仪表 1:1，上下各裁掉 40px，
+            // 正好让出仪表固化的状态栏 / 信息条位置；画面不再被额外缩小，左右不留白。
+            // 0x20 回报的 384 只是内部度量，官方 helper 明确按 400 出图才不会多出黑边。
+            // 仪表 HUD 会叠在画面之上，属于固件行为，缩放滑块只能调整内容取景。
+            let targetHeight = canvasHeight
             guard let jpeg = encodeJPEG(latest, width: navConfig.width, height: targetHeight) else { return }
             let timestamp = UInt32(Int64(Date().timeIntervalSince1970 * 1000) & 0xFFFFFFFF)
             let frames = YadeaProtocol.buildImageFrames(image: YadeaProtocol.bytes(jpeg), imageSeq: imageSequence,
@@ -545,12 +553,12 @@ final class YadeaOutput {
             return nil
         }
 
-        /// 铺满目标区域后按取景参数裁切，避免黑边；滑块可微调缩放与上下位置。
+        /// 铺满目标画面区后按取景参数裁切，避免黑边；滑块可微调缩放与上下位置。
         ///
-        /// 仪表屏可投区是 800×384（≈2.08:1），而 CarPlay 请求的是 800×480（16:9），
-        /// 等比「适配」会在左右各留 80px 黑边（合计占宽 20%），观感很差。
-        /// 这里按「填充」缩放（`max`）后再裁，基准比例就是铺满；缩放滑块在此基础上再放大或缩小，
-        /// 上下偏移滑块决定溢出的高度保留顶部还是底部。
+        /// CarPlay 源画面是 800×480，仪表画面区是 800×400（更扁）。等比「适配」
+        /// 会在左右留黑边，因此按「填充」缩放（`max`）后再裁掉上下各 40px；
+        /// 被裁的两条恰好是仪表自己画状态栏 / 信息条的位置，不损失有效内容。
+        /// 缩放滑块在此基础上再放大或缩小，上下偏移滑块决定溢出高度保留顶部还是底部。
         private func fittedImage(_ source: CIImage, width: Int, height: Int, framing: YadeaFraming) -> CIImage {
             let w = CGFloat(width), h = CGFloat(height)
             let scale = max(w / source.extent.width, h / source.extent.height) * framing.scaleFactor
