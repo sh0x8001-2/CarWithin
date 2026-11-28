@@ -56,31 +56,60 @@ echo "== 3/5 git push（绕开代理直连）=="
 LOCAL=$(git rev-parse HEAD)
 echo "  本地提交: $(git log -1 --oneline)"
 # token 放在 Authorization 头里，不写进 remote URL / 进程参数
-BASIC=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+BASIC=$(printf '%s:%s' "$OWNER" "$TOKEN" | base64 | tr -d '\n')
 env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
   git -c "http.extraHeader=Authorization: Basic $BASIC" \
       -c "http.version=HTTP/1.1" \
       push "$REMOTE" "HEAD:refs/heads/$BRANCH"
 echo "  已推送 $LOCAL -> $BRANCH"
 
-echo "== 4/5 检查 fork 的 Actions 是否启用 =="
-PERMS=$(api GET "/actions/permissions")
-ENABLED=$(printf '%s' "$PERMS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("enabled", False))' 2>/dev/null || echo "False")
-echo "  enabled=$ENABLED"
-if [[ "$ENABLED" != "True" ]]; then
-  echo ""
-  echo "  ⚠️  fork 的 Actions 当前未启用。GitHub 对 fork 默认禁用 Actions，"
-  echo "     请打开 https://github.com/${OWNER}/${REPO}/settings/actions"
-  echo "     在 General → Actions permissions 选择 Allow all actions and reusable workflows，保存后重跑本脚本。"
-  echo "  （代码已推送成功，仅差启用 Actions 与触发编译）"
-  exit 0
+echo "== 4/5 确认 workflow 文件已随分支推送 =="
+# 细粒度 PAT 通常无权读取 /actions/permissions（仓库管理端点，会返回 403），
+# 因此不依赖它判断，改为确认分支上的 workflow 文件，再以 dispatch 的 HTTP 状态码为准。
+CONTENT_RESP=$(curl -sS --max-time 30 -w '\n%{http_code}' \
+  -H "$auth_header" -H 'Accept: application/vnd.github+json' \
+  "$API/contents/.github/workflows/$WORKFLOW?ref=$BRANCH")
+CONTENT_CODE="${CONTENT_RESP##*$'\n'}"
+if [[ "$CONTENT_CODE" != "200" ]]; then
+  echo "  ⚠️ 在 $BRANCH 上未找到 .github/workflows/$WORKFLOW (HTTP $CONTENT_CODE)"
+  echo "     响应: ${CONTENT_RESP%$'\n'*}"
+  exit 1
 fi
+echo "  已确认 .github/workflows/$WORKFLOW 存在于 $BRANCH"
 
 echo "== 5/5 触发 workflow_dispatch =="
-RESULT=$(api POST "/actions/workflows/$WORKFLOW/dispatches" \
-  "{\"ref\":\"$BRANCH\",\"inputs\":{\"configuration\":\"Release\"}}")
-CODE=$(printf '%s' "$RESULT" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("status","204") if isinstance(d,dict) else "204")' 2>/dev/null || echo "204")
-echo "  响应: ${RESULT:-"(204 No Content)"}"
+DISPATCH_RESP=$(curl -sS --max-time 30 -w '\n%{http_code}' -X POST \
+  -H "$auth_header" -H 'Accept: application/vnd.github+json' \
+  -H 'Content-Type: application/json' \
+  "$API/actions/workflows/$WORKFLOW/dispatches" \
+  -d "{\"ref\":\"$BRANCH\",\"inputs\":{\"configuration\":\"Release\"}}")
+DISPATCH_CODE="${DISPATCH_RESP##*$'\n'}"
+DISPATCH_BODY="${DISPATCH_RESP%$'\n'*}"
+case "$DISPATCH_CODE" in
+  204)
+    echo "  已触发 (204 No Content)"
+    ;;
+  403)
+    echo "  ⚠️ HTTP 403，无法触发：${DISPATCH_BODY}"
+    echo ""
+    echo "  常见原因（按概率）："
+    echo "   1) fork 默认禁用 Actions → 打开 https://github.com/${OWNER}/${REPO}/settings/actions"
+    echo "      General → Actions permissions → Allow all actions and reusable workflows，保存后重跑本脚本"
+    echo "   2) fine-grained PAT 缺少 Actions 写权限 → PAT 设置页把 Actions 设为 Read and Write"
+    echo "  （代码已推送成功，仅差这一步）"
+    exit 0
+    ;;
+  404)
+    echo "  ⚠️ HTTP 404：${DISPATCH_BODY}"
+    echo "     多半是 workflow 未在该 ref 注册，或 fork 的 Actions 未启用。"
+    echo "     请打开 https://github.com/${OWNER}/${REPO}/settings/actions 启用后重跑本脚本。"
+    exit 1
+    ;;
+  *)
+    echo "  ⚠️ HTTP $DISPATCH_CODE: ${DISPATCH_BODY}"
+    exit 1
+    ;;
+esac
 echo ""
 echo "完成。查看编译进度: https://github.com/${OWNER}/${REPO}/actions/workflows/$WORKFLOW"
 echo "产物下载: 该次 run 页面底部 Artifacts → CarWithin-unsigned-ipa"
