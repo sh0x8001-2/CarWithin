@@ -52,23 +52,20 @@ else
   echo "  分支不存在，将新建（不影响 main）。"
 fi
 
-echo "== 3/6 git push（绕开代理直连）=="
+echo "== 3/6 git push（直连不通时自动走本地 CONNECT 隧道）=="
 LOCAL=$(git rev-parse HEAD)
 echo "  本地提交: $(git log -1 --oneline)"
-# token 放在 Authorization 头里，不写进 remote URL / 进程参数
-BASIC=$(printf '%s:%s' "$OWNER" "$TOKEN" | base64 | tr -d '\n')
-if PUSH_OUT=$(env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
-                -u ALL_PROXY -u all_proxy \
-  git -c "http.extraHeader=Authorization: Basic $BASIC" \
-      -c "http.version=HTTP/1.1" \
-      push "$REMOTE" "HEAD:refs/heads/$BRANCH" 2>&1); then
+# token 通过环境变量传给子进程，不写进 remote URL / 命令行参数
+if PUSH_OUT=$(GITHUB_TOKEN="$TOKEN" python3 Tools/gh_push_tunnel.py --branch "$BRANCH" 2>&1); then
   echo "  已推送 $LOCAL -> $BRANCH"
+  printf '%s\n' "$PUSH_OUT" | tail -6
 else
-  printf '%s\n' "$PUSH_OUT" | tail -20
+  printf '%s\n' "$PUSH_OUT" | tail -25
   echo ""
   echo "  推送失败排查："
   echo "   - 403 Permission ... denied → PAT 的 Contents 权限必须是 Read and Write，且仓库范围包含本 fork"
   echo "   - refusing to allow ... workflow ... → PAT 的 Workflows 权限必须是 Read and Write"
+  echo "   - 所有候选 GitHub IP 均不可达 → 网络环境限制，稍后重试"
   echo "   - non-fast-forward → 远端分支有独立提交，脚本不使用 --force，需人工处理"
   exit 1
 fi
