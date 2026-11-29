@@ -201,15 +201,30 @@ final class NativeReceiver {
                         framing: YadeaFraming(
                             scalePercent: configuration.yadeaScalePercent,
                             verticalPercent: configuration.yadeaVerticalPercent,
-                            canvasMode: YadeaCanvasMode(rawValue: configuration.yadeaCanvasMode) ?? .negotiated,
+                            canvasMode: YadeaCanvasMode(rawValue: configuration.yadeaCanvasMode) ?? .twoToOne,
                             fitMode: YadeaFitMode(rawValue: configuration.yadeaFitMode) ?? .contain,
-                            safeInsetPercent: configuration.yadeaSafeInsetPercent),
+                            insets: YadeaInsets(top: configuration.yadeaInsetTop,
+                                                bottom: configuration.yadeaInsetBottom,
+                                                left: configuration.yadeaInsetLeft,
+                                                right: configuration.yadeaInsetRight)),
                         onState: { [weak self] in self?.onYadeaState?($0) },
                         onLog: { [weak self] in self?.log($0) },
                         onKey: { [weak self] in self?.handleYadeaKey($0) },
                         onUplink: { [weak self] in self?.onYadeaUplink?($0) },
                         requestKeyframe: { [weak self] in self?.requestKeyFrame(reason: CWL("雅迪解码恢复")) })
-                    if configuration.yadeaBLEEnabled { self.yadeaBLE.start { [weak self] in self?.log($0) } }
+                    if configuration.yadeaBLEEnabled {
+                        // 车把按键实测走 BLE（仪表 YD… 广播 0x1812 HID），不在 TCP 8888 上。
+                        self.yadeaBLE.start(
+                            log: { [weak self] in self?.log($0) },
+                            onKeyToken: { [weak self] token in
+                                self?.onYadeaUplink?(token)
+                                // 每次都用当前 UserDefaults 里的绑定，改完立即生效，不必重连。
+                                if let action = YadeaKeyMap(raw: Self.currentYadeaKeyMap())
+                                    .matchBLE(token: token) {
+                                    self?.handleYadeaKey(action)
+                                }
+                            })
+                    }
                 } else {
                     self.log(CWL("雅迪：无法推断仪表地址，请在输出设置里填写仪表 IP。"))
                 }
@@ -359,6 +374,17 @@ final class NativeReceiver {
         }
     }
     /// 雅迪仪表按键 → CarPlay 动作。回调来自投屏线程，统一切到接收队列执行。
+    /// 从 UserDefaults 读当前按键绑定（设置页保存即写入），供 BLE 按键实时匹配。
+    private static func currentYadeaKeyMap() -> [String: String] {
+        var raw: [String: String] = [:]
+        for action in YadeaKeyAction.allCases {
+            if let text = UserDefaults.standard.string(forKey: action.storageKey), !text.isEmpty {
+                raw[action.rawValue] = text
+            }
+        }
+        return raw
+    }
+
     private func handleYadeaKey(_ action: YadeaKeyAction) {
         queue.async { [weak self] in
             guard let self else { return }
@@ -392,15 +418,10 @@ final class NativeReceiver {
             self?.touches(source: source, [])
         }
     }
-    /// 设置页调整画布 / 适配方式 / 留白 / 缩放时实时更新，下一次编码立即生效。
-    func updateYadeaFraming(scalePercent: Int, verticalPercent: Int,
-                            canvasMode: Int, fitMode: Int, safeInsetPercent: Int) {
+    /// 设置页调整画布 / 适配方式 / 四边留白 / 缩放时实时更新，下一次编码立即生效。
+    func updateYadeaFraming(_ framing: YadeaFraming) {
         queue.async { [weak self] in
-            self?.yadea.updateFraming(YadeaFraming(
-                scalePercent: scalePercent, verticalPercent: verticalPercent,
-                canvasMode: YadeaCanvasMode(rawValue: canvasMode) ?? .negotiated,
-                fitMode: YadeaFitMode(rawValue: fitMode) ?? .contain,
-                safeInsetPercent: safeInsetPercent))
+            self?.yadea.updateFraming(framing)
         }
     }
 

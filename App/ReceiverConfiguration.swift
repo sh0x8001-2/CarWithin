@@ -53,13 +53,19 @@ struct ReceiverConfiguration {
     var yadeaScalePercent = 100
     var yadeaVerticalPercent = 0
     /// 出图画布档位（YadeaCanvasMode.rawValue）：0=0x20 回报 960×400，1=2:1 960×480，2=16:9 1280×720。
-    var yadeaCanvasMode = 0
+    /// 默认 1（2:1）：实测可视窗口宽高比约 1.95，2:1 最贴合。
+    var yadeaCanvasMode = 1
     /// 适配方式（YadeaFitMode.rawValue）：0=等比完整（不裁切），1=铺满裁切。
     var yadeaFitMode = 0
-    /// 四边各让出的百分比，避开仪表固件绘制的 HUD 遮挡。
+    /// 四边独立留白（百分比），避开仪表固件绘制的 HUD。上下带比左右厚。
+    var yadeaInsetTop = 12
+    var yadeaInsetBottom = 12
+    var yadeaInsetLeft = 5
+    var yadeaInsetRight = 5
+    /// 旧版单一留白，仅在迁移旧配置时作为四边的初值。
     var yadeaSafeInsetPercent = 8
-    /// 可选的蓝牙按键诊断扫描，默认关闭（会连接附近 BLE 设备）。
-    var yadeaBLEEnabled = false
+    /// 蓝牙按键采集：车把按键实测走 BLE HID（仪表广播 0x1812），默认开启。
+    var yadeaBLEEnabled = true
     var tailingAddress: String?
     var tailingPhoneInfo: TailingPhoneInfo?
     var carLinkRelayAddress: String?
@@ -222,11 +228,13 @@ struct ReceiverConfiguration {
                 throw ConfigurationError(CWL("请输入雅迪仪表真实的 IPv4 地址，留空则自动取网关 .1。"))
             }
         }
+        let insets = YadeaInsets(top: yadeaInsetTop, bottom: yadeaInsetBottom,
+                                 left: yadeaInsetLeft, right: yadeaInsetRight)
         guard YadeaFraming.scaleRange.contains(yadeaScalePercent),
               YadeaFraming.verticalRange.contains(yadeaVerticalPercent),
-              YadeaFraming.safeInsetRange.contains(yadeaSafeInsetPercent),
+              insets.isSane,
               (0...2).contains(yadeaCanvasMode), (0...1).contains(yadeaFitMode) else {
-            throw ConfigurationError(CWL("雅迪画面缩放或上下偏移超出范围。"))
+            throw ConfigurationError(CWL("雅迪画面缩放、上下偏移或四边留白超出范围。"))
         }
         if let tailingAddress {
             var target = in_addr()

@@ -237,8 +237,15 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     /// 出图画布档位：0x20 回报 / 2:1 / 16:9，纯数字符号标签无需本地化。
     private let yadeaCanvasControl = UISegmentedControl(items: ["0x20 960×400", "2:1 960×480", "1280×720"])
     private let yadeaFitControl = UISegmentedControl(items: [CWL("等比完整"), CWL("铺满裁切")])
-    private let yadeaSafeSlider = UISlider()
-    private let yadeaSafeLabel = UILabel()
+    /// 四边独立留白：车机上下 HUD 比左右厚，统一留白会一边浪费一边仍被遮。
+    private let yadeaInsetTopSlider = UISlider()
+    private let yadeaInsetBottomSlider = UISlider()
+    private let yadeaInsetLeftSlider = UISlider()
+    private let yadeaInsetRightSlider = UISlider()
+    private let yadeaInsetTopLabel = UILabel()
+    private let yadeaInsetBottomLabel = UILabel()
+    private let yadeaInsetLeftLabel = UILabel()
+    private let yadeaInsetRightLabel = UILabel()
     private var yadeaKeyFields: [YadeaKeyAction: UITextField] = [:]
     /// 投屏时捕获到的仪表上行帧（最近优先、去重、最多 8 条），供「选择」按钮列出候选。
     private var yadeaCapturedKeys: [String] = []
@@ -253,7 +260,22 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private var yadeaScalePercent: Int { Int(yadeaScaleSlider.value.rounded()) }
     private var yadeaVerticalPercent: Int { Int(yadeaVerticalSlider.value.rounded()) }
-    private var yadeaSafePercent: Int { Int(yadeaSafeSlider.value.rounded()) }
+    private var yadeaInsetTopValue: Int { Int(yadeaInsetTopSlider.value.rounded()) }
+    private var yadeaInsetBottomValue: Int { Int(yadeaInsetBottomSlider.value.rounded()) }
+    private var yadeaInsetLeftValue: Int { Int(yadeaInsetLeftSlider.value.rounded()) }
+    private var yadeaInsetRightValue: Int { Int(yadeaInsetRightSlider.value.rounded()) }
+    private var yadeaInsetsValue: YadeaInsets {
+        YadeaInsets(top: yadeaInsetTopValue, bottom: yadeaInsetBottomValue,
+                    left: yadeaInsetLeftValue, right: yadeaInsetRightValue)
+    }
+    /// 由设置页当前控件拼出完整取景参数，供启动和实时更新共用。
+    private var yadeaFramingValue: YadeaFraming {
+        YadeaFraming(scalePercent: yadeaScalePercent,
+                     verticalPercent: yadeaVerticalPercent,
+                     canvasMode: YadeaCanvasMode(rawValue: yadeaCanvasRaw) ?? .twoToOne,
+                     fitMode: YadeaFitMode(rawValue: yadeaFitRaw) ?? .contain,
+                     insets: yadeaInsetsValue)
+    }
     private var yadeaCanvasRaw: Int { max(0, yadeaCanvasControl.selectedSegmentIndex) }
     private var yadeaFitRaw: Int { max(0, yadeaFitControl.selectedSegmentIndex) }
     private func yadeaKeyMapValues() -> [String: String] {
@@ -1403,7 +1425,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             config.yadeaVerticalPercent = yadeaVerticalPercent
             config.yadeaCanvasMode = yadeaCanvasRaw
             config.yadeaFitMode = yadeaFitRaw
-            config.yadeaSafeInsetPercent = yadeaSafePercent
+            let insets = yadeaInsetsValue
+            config.yadeaInsetTop = insets.top
+            config.yadeaInsetBottom = insets.bottom
+            config.yadeaInsetLeft = insets.left
+            config.yadeaInsetRight = insets.right
             config.yadeaKeyMap = yadeaKeyMapValues()
             config.yadeaBLEEnabled = yadeaBLESwitch.isOn
         }
@@ -2167,7 +2193,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         yadeaVerticalSlider.isEnabled = value
         yadeaCanvasControl.isEnabled = value
         yadeaFitControl.isEnabled = value
-        yadeaSafeSlider.isEnabled = value
+        [yadeaInsetTopSlider, yadeaInsetBottomSlider,
+         yadeaInsetLeftSlider, yadeaInsetRightSlider].forEach { $0.isEnabled = value }
         yadeaKeyFields.values.forEach { $0.isEnabled = value }
         yadeaKeyButtons.values.forEach { $0.isEnabled = value }
         tailingAddressField.isEnabled = value
@@ -2529,7 +2556,11 @@ extension ReceiverViewController {
         UserDefaults.standard.set(yadeaVerticalPercent, forKey: "yadeaVerticalPercent")
         UserDefaults.standard.set(yadeaCanvasRaw, forKey: "yadeaCanvasMode")
         UserDefaults.standard.set(yadeaFitRaw, forKey: "yadeaFitMode")
-        UserDefaults.standard.set(yadeaSafePercent, forKey: "yadeaSafeInsetPercent")
+        let insets = yadeaInsetsValue
+        UserDefaults.standard.set(insets.top, forKey: "yadeaInsetTop")
+        UserDefaults.standard.set(insets.bottom, forKey: "yadeaInsetBottom")
+        UserDefaults.standard.set(insets.left, forKey: "yadeaInsetLeft")
+        UserDefaults.standard.set(insets.right, forKey: "yadeaInsetRight")
         UserDefaults.standard.set(yadeaBLESwitch.isOn, forKey: "yadeaBLEEnabled")
         for (action, field) in yadeaKeyFields {
             UserDefaults.standard.set(field.text ?? "", forKey: action.storageKey)
@@ -3315,10 +3346,13 @@ extension ReceiverViewController {
                 .guide(CWL("按键怎么绑"), icon: ("keyboard", .systemBlue),
                     CWL("先启动投屏，按一下车把按键；设置页这里会自动出现捕获到的上行帧，点「选择」直接挑一条即可，不必手抄十六进制。也可选「手动输入」自己填。"))
             ]),
-            SettingsSection(CWL("铺满全屏"), footer: CWL("100% 是刚好铺满整块面板（等比填充后居中裁掉溢出）。画面被裁掉重要内容就调小，想更满就调大；上下位置用于把裁切偏上或偏下。拖动即时生效。"), [
+            SettingsSection(CWL("车机窗口适配"), footer: CWL("车机四周是仪表固件绘制的固定 HUD，无法被画面覆盖，只能让画面避开。实测可视窗口约 2:1、上下带比左右厚，所以四边分开调：先选「2:1」画布 + 「等比完整」，再按上下左右逐边收紧，直到画面刚好贴住可视区、且图标不被切。拖动即时生效。"), [
                 yadeaChoiceRow(CWL("出图画布"), control: yadeaCanvasControl),
                 yadeaChoiceRow(CWL("适配方式"), control: yadeaFitControl),
-                yadeaSliderRow(CWL("四周留白"), slider: yadeaSafeSlider, value: yadeaSafeLabel),
+                yadeaSliderRow(CWL("上边留白"), slider: yadeaInsetTopSlider, value: yadeaInsetTopLabel),
+                yadeaSliderRow(CWL("下边留白"), slider: yadeaInsetBottomSlider, value: yadeaInsetBottomLabel),
+                yadeaSliderRow(CWL("左边留白"), slider: yadeaInsetLeftSlider, value: yadeaInsetLeftLabel),
+                yadeaSliderRow(CWL("右边留白"), slider: yadeaInsetRightSlider, value: yadeaInsetRightLabel),
                 yadeaSliderRow(CWL("画面缩放"), slider: yadeaScaleSlider, value: yadeaScaleLabel),
                 yadeaSliderRow(CWL("上下位置"), slider: yadeaVerticalSlider, value: yadeaVerticalLabel)
             ]),
@@ -3327,7 +3361,7 @@ extension ReceiverViewController {
                     .action(CWL("清除全部按键绑定"), icon: ("trash", .systemRed), destructive: true) { [weak self] in
                         self?.clearYadeaKeyBindings()
                     },
-                    .control(CWL("蓝牙按键诊断"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLESwitch)
+                    .control(CWL("蓝牙按键（BLE）"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLESwitch)
                 ]),
         ]
     }
@@ -3366,7 +3400,7 @@ extension ReceiverViewController {
     private func yadeaKeyMenuChildren(for action: YadeaKeyAction, field: UITextField) -> [UIMenuElement] {
         var children: [UIMenuElement] = []
         if yadeaCapturedKeys.isEmpty {
-            children.append(UIAction(title: CWL("还没有捕获到按键，先启动投屏按一下车把"),
+            children.append(UIAction(title: CWL("还没有捕获到按键：确认「蓝牙按键（BLE）」已打开，启动投屏后再按一下车把"),
                                      attributes: .disabled) { _ in })
         } else {
             let captured = yadeaCapturedKeys.map { token in
@@ -3451,7 +3485,7 @@ extension ReceiverViewController {
         yadeaAddressField.text = defaults.string(forKey: "yadeaAddress") ?? ""
         yadeaAddressField.keyboardType = .decimalPad
         yadeaAddressField.addTarget(self, action: #selector(saveHeadUnitOutput), for: .editingDidEnd)
-        yadeaBLESwitch.isOn = defaults.object(forKey: "yadeaBLEEnabled") as? Bool ?? false
+        yadeaBLESwitch.isOn = defaults.object(forKey: "yadeaBLEEnabled") as? Bool ?? true
         yadeaBLESwitch.addTarget(self, action: #selector(saveHeadUnitOutput), for: .valueChanged)
 
         yadeaScaleSlider.minimumValue = Float(YadeaFraming.scaleRange.lowerBound)
@@ -3469,18 +3503,31 @@ extension ReceiverViewController {
         yadeaVerticalSlider.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
 
         yadeaCanvasControl.selectedSegmentIndex = min(2, max(0,
-            defaults.object(forKey: "yadeaCanvasMode") as? Int ?? 0))
+            defaults.object(forKey: "yadeaCanvasMode") as? Int ?? 1))
         yadeaCanvasControl.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
         yadeaFitControl.selectedSegmentIndex = min(1, max(0,
             defaults.object(forKey: "yadeaFitMode") as? Int ?? 0))
         yadeaFitControl.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
 
-        yadeaSafeSlider.minimumValue = Float(YadeaFraming.safeInsetRange.lowerBound)
-        yadeaSafeSlider.maximumValue = Float(YadeaFraming.safeInsetRange.upperBound)
-        let savedSafe = defaults.object(forKey: "yadeaSafeInsetPercent") as? Int ?? 8
-        yadeaSafeSlider.value = Float(min(max(savedSafe, YadeaFraming.safeInsetRange.lowerBound),
-                                          YadeaFraming.safeInsetRange.upperBound))
-        yadeaSafeSlider.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
+        // 四边留白的初值：优先读新键；没有则用旧版单一留白值迁移，避免老配置被重置。
+        let legacyInset = defaults.object(forKey: "yadeaSafeInsetPercent") as? Int ?? 8
+        func insetValue(_ key: String, _ fallback: Int) -> Float {
+            let value = defaults.object(forKey: key) as? Int ?? fallback
+            return Float(min(max(value, YadeaFraming.safeInsetRange.lowerBound),
+                             YadeaFraming.safeInsetRange.upperBound))
+        }
+        let insetSliders: [(UISlider, String, Int)] = [
+            (yadeaInsetTopSlider, "yadeaInsetTop", legacyInset),
+            (yadeaInsetBottomSlider, "yadeaInsetBottom", legacyInset),
+            (yadeaInsetLeftSlider, "yadeaInsetLeft", legacyInset),
+            (yadeaInsetRightSlider, "yadeaInsetRight", legacyInset),
+        ]
+        for (slider, key, fallback) in insetSliders {
+            slider.minimumValue = Float(YadeaFraming.safeInsetRange.lowerBound)
+            slider.maximumValue = Float(YadeaFraming.safeInsetRange.upperBound)
+            slider.value = insetValue(key, fallback)
+            slider.addTarget(self, action: #selector(yadeaFramingChanged), for: .valueChanged)
+        }
 
         // 按键绑定值仍存在 UITextField 里（便于复用 yadeaKeyMapValues / 持久化），
         // 但界面上不再直接显示输入框，改由「选择」菜单点选或手动输入弹窗写入。
@@ -3505,7 +3552,10 @@ extension ReceiverViewController {
 
     private func refreshYadeaFramingLabels() {
         yadeaScaleLabel.text = "\(yadeaScalePercent)%"
-        yadeaSafeLabel.text = "\(yadeaSafePercent)%"
+        yadeaInsetTopLabel.text = "\(yadeaInsetTopValue)%"
+        yadeaInsetBottomLabel.text = "\(yadeaInsetBottomValue)%"
+        yadeaInsetLeftLabel.text = "\(yadeaInsetLeftValue)%"
+        yadeaInsetRightLabel.text = "\(yadeaInsetRightValue)%"
         let vertical = yadeaVerticalPercent
         yadeaVerticalLabel.text = vertical == 0 ? CWL("居中")
             : vertical < 0 ? CWL("偏上 {1}", [String(describing: -vertical)])
@@ -3518,10 +3568,12 @@ extension ReceiverViewController {
         UserDefaults.standard.set(yadeaVerticalPercent, forKey: "yadeaVerticalPercent")
         UserDefaults.standard.set(yadeaCanvasRaw, forKey: "yadeaCanvasMode")
         UserDefaults.standard.set(yadeaFitRaw, forKey: "yadeaFitMode")
-        UserDefaults.standard.set(yadeaSafePercent, forKey: "yadeaSafeInsetPercent")
-        receiver.updateYadeaFraming(scalePercent: yadeaScalePercent, verticalPercent: yadeaVerticalPercent,
-                                    canvasMode: yadeaCanvasRaw, fitMode: yadeaFitRaw,
-                                    safeInsetPercent: yadeaSafePercent)
+        let insets = yadeaInsetsValue
+        UserDefaults.standard.set(insets.top, forKey: "yadeaInsetTop")
+        UserDefaults.standard.set(insets.bottom, forKey: "yadeaInsetBottom")
+        UserDefaults.standard.set(insets.left, forKey: "yadeaInsetLeft")
+        UserDefaults.standard.set(insets.right, forKey: "yadeaInsetRight")
+        receiver.updateYadeaFraming(yadeaFramingValue)
         if !running { refreshVideoOutputSummary() }
     }
 

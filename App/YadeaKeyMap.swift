@@ -26,17 +26,47 @@ enum YadeaKeyAction: String, CaseIterable {
 /// 用户投屏时按下车把／仪表按键，日志会打出上行帧的十六进制串，
 /// 把那一串填进对应动作的输入框就能立刻生效，不必重新编译。
 struct YadeaKeyMap {
-    /// 动作 → 字节模式；匹配上行帧 `type + payload` 的前缀。
+    /// 动作 → 字节模式；匹配上行帧 `type + payload` 的前缀（TCP 8888 通道）。
     private(set) var patterns: [(action: YadeaKeyAction, bytes: [UInt8])] = []
+    /// 动作 → BLE token（如 `BLE 00 04`）。车把按键实测走 BLE HID，不在 TCP 上。
+    private(set) var blePatterns: [YadeaKeyAction: String] = [:]
+
+    /// BLE token 的前缀，用来和十六进制字节模式区分。
+    static let blePrefix = "BLE "
+
+    static func isBLEToken(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().hasPrefix(blePrefix)
+    }
+
+    /// 归一化 BLE token：统一大写、压缩空白，便于比较。
+    static func normalizeBLEToken(_ text: String) -> String {
+        let upper = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard upper.hasPrefix(blePrefix) else { return upper }
+        let body = upper.dropFirst(blePrefix.count)
+        return blePrefix + body.split(separator: " ").joined(separator: " ")
+    }
 
     init(raw: [String: String]) {
         for action in YadeaKeyAction.allCases {
-            guard let text = raw[action.rawValue], let bytes = Self.parse(text), !bytes.isEmpty else { continue }
+            guard let text = raw[action.rawValue] else { continue }
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if Self.isBLEToken(trimmed) {
+                blePatterns[action] = Self.normalizeBLEToken(trimmed)
+                continue
+            }
+            guard let bytes = Self.parse(trimmed), !bytes.isEmpty else { continue }
             patterns.append((action, bytes))
         }
     }
 
-    var isEmpty: Bool { patterns.isEmpty }
+    var isEmpty: Bool { patterns.isEmpty && blePatterns.isEmpty }
+
+    /// BLE 通知是否命中某个动作。
+    func matchBLE(token: String) -> YadeaKeyAction? {
+        let normalized = Self.normalizeBLEToken(token)
+        return blePatterns.first { $0.value == normalized }?.key
+    }
 
     /// `1A 01 00`、`0x1a,0x01`、`1a0100` 都接受；非法或奇数长度返回 nil。
     static func parse(_ text: String) -> [UInt8]? {

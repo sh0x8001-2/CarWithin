@@ -45,6 +45,8 @@ out = pathlib.Path('App/YadeaOutput.swift').read_text()
 pbx = pathlib.Path('TDSCarKit.xcodeproj/project.pbxproj').read_text()
 plist = pathlib.Path('App/Info.plist').read_text()
 app = pathlib.Path('App/AppDelegate.swift').read_text()
+ble = pathlib.Path('App/YadeaBLEScanner.swift').read_text()
+km = pathlib.Path('App/YadeaKeyMap.swift').read_text()
 checks = [
     ('YadeaOutput is independent', 'mode == .yadeaFiveInch' not in nine and 'YadeaFormat' not in nine),
     ('old YadeaProfile model removed', not pathlib.Path('App/YadeaProfile.swift').exists()),
@@ -56,6 +58,7 @@ checks = [
     ('canvas mode enum', all(k in proto for k in ['enum YadeaCanvasMode', 'case negotiated', 'case twoToOne', 'case sixteenByNine'])),
     ('fit mode enum + geometry', all(k in proto for k in ['enum YadeaFitMode', 'case contain', 'case cover', 'struct YadeaFitGeometry', 'static func canvasSize', 'static func fitGeometry'])),
     ('fitGeometry uses min for contain', 'min(safeW / sw, safeH / sh)' in proto),
+    ('fitGeometry per-edge insets', 'struct YadeaInsets' in proto and 'insets: YadeaInsets' in proto),
     ('fitGeometry uses max for cover', 'max(safeW / sw, safeH / sh)' in proto),
     ('JPEG chunk path', 'buildImageFrames' in nr or 'buildImageFrames' in out),
     ('VC enum + 6-inch title + group', 'case .yadea5: return CWL("雅迪 6 寸")' in vc and '(CWL("雅迪"), [.yadea5])' in vc),
@@ -63,24 +66,27 @@ checks = [
     ('VC state callback', 'receiver.onYadeaState' in vc),
     # 6 寸源画面固定 1280×720（16:9），画布比例交给 YadeaOutput 处理。
     ('VC yadea5 source plan 1280x720', 'outputMode == .yadea5' in vc and 'DisplayPlan(width: 1280, height: 720' in vc),
-    ('VC canvas / fit / safe controls', all(k in vc for k in ['yadeaCanvasControl', 'yadeaFitControl', 'yadeaSafeSlider', 'yadeaSafeLabel'])),
-    ('VC safe range bound', 'YadeaFraming.safeInsetRange' in vc),
-    ('VC persistence keys', all(k in vc for k in ['yadeaCanvasMode', 'yadeaFitMode', 'yadeaSafeInsetPercent'])),
-    ('VC section title key resolves', 'CWL("铺满全屏")' in vc),
+    ('VC canvas / fit / inset controls', all(k in vc for k in ['yadeaCanvasControl', 'yadeaFitControl',
+                                                               'yadeaInsetTopSlider', 'yadeaInsetRightSlider'])),
+    ('VC per-edge inset sliders', all(k in vc for k in ['yadeaInsetTopSlider','yadeaInsetBottomSlider','yadeaInsetLeftSlider','yadeaInsetRightSlider'])),
+    ('VC inset range bound', 'YadeaFraming.safeInsetRange' in vc),
+    ('VC persistence keys', all(k in vc for k in ['yadeaCanvasMode', 'yadeaFitMode', 'yadeaInsetTop', 'yadeaInsetBottom', 'yadeaInsetLeft', 'yadeaInsetRight'])),
+    ('VC section title key resolves', 'CWL("车机窗口适配")' in vc),
     ('VC config wiring', 'config.yadeaAddress' in vc and 'config.yadeaKeyMap' in vc and 'config.yadeaBLEEnabled' in vc),
     ('config new fields', all(k in cfg for k in ['var yadeaAddress: String?', 'var yadeaKeyMap:', 'var yadeaScalePercent',
-                                                  'var yadeaCanvasMode = 0', 'var yadeaFitMode = 0',
-                                                  'var yadeaSafeInsetPercent = 8', 'var yadeaBLEEnabled'])),
+                                                  'var yadeaCanvasMode = 1', 'var yadeaFitMode = 0',
+                                                  'var yadeaInsetTop', 'var yadeaInsetBottom',
+                                                  'var yadeaInsetLeft', 'var yadeaInsetRight', 'var yadeaBLEEnabled'])),
     ('config validation ranges', '雅迪仪表真实的 IPv4' in cfg and 'YadeaFraming.scaleRange.contains' in cfg
-     and 'YadeaFraming.safeInsetRange.contains' in cfg and '(0...2).contains(yadeaCanvasMode)' in cfg),
+     and 'insets.isSane' in cfg and '(0...2).contains(yadeaCanvasMode)' in cfg),
     ('native start', 'self.yadea.start(' in nr),
     ('native append', 'self.yadea.append(' in nr),
     ('native stop', 'yadea.stop()' in nr and 'yadeaBLE.stop()' in nr),
     ('native key handler', 'func handleYadeaKey' in nr and 'func updateYadeaFraming' in nr),
     ('native passes new framing args', 'canvasMode: YadeaCanvasMode(rawValue' in nr
-     and 'fitMode: YadeaFitMode(rawValue' in nr and 'safeInsetPercent:' in nr),
-    ('native updateYadeaFraming new signature', 'updateYadeaFraming(scalePercent: Int, verticalPercent: Int,' in nr),
-    ('VC calls new updateYadeaFraming', 'safeInsetPercent: yadeaSafePercent)' in vc),
+     and 'fitMode: YadeaFitMode(rawValue' in nr and 'insets: YadeaInsets(' in nr),
+    ('native updateYadeaFraming takes struct', 'func updateYadeaFraming(_ framing: YadeaFraming)' in nr),
+    ('VC calls new updateYadeaFraming', 'receiver.updateYadeaFraming(yadeaFramingValue)' in vc),
     # 诊断日志：会话参数写日志 + JPEG 编码失败不再静默。
     ('output logs framing summary', 'framingSummary(size: size)' in out and '雅迪取景：画布' in out),
     ('output logs encode failure', 'JPEG 编码失败' in out and 'lastEncodeFailureLog' in out),
@@ -97,6 +103,10 @@ checks = [
     ('SceneDelegate handles warm URL', 'openURLContexts' in app),
     ('VC deep link router', 'func handleDeepLink' in vc and 'DeepLinkAction' in vc),
     ('VC deep link start is idempotent', '深链：已在运行，忽略重复的启动请求' in vc),
+    ('BLE targets Yadea / HID only', 'hasPrefix("YD")' in ble and '1812' in ble and '2A4D' in ble),
+    ('BLE forwards key token', 'onKeyToken' in ble),
+    ('native wires BLE key', 'matchBLE(token: token)' in nr),
+    ('keymap supports BLE tokens', 'isBLEToken' in km and 'matchBLE' in km),
     ('project includes all 4 files', all(f'App/Yadea{n}.swift' in pbx for n in ['Protocol','Output','KeyMap','BLEScanner'])),
 ]
 for name, ok in checks:

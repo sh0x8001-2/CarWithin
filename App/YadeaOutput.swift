@@ -5,28 +5,29 @@ import ImageIO
 
 /// 6 寸雅迪仪表（白鲨 2 代 / 艾莲电自）的取景参数。
 ///
-/// 物理面板 1280×720（16:9），`0x20` 回报的投屏画布为 960×400（2.4:1），
-/// 四边还有仪表固件绘制的 HUD（顶部状态栏、底部里程电量条、左右竖排图标带）。
-/// 扣掉 HUD 后的中央可见区约为 2:1，即官方推荐的投屏比例。
+/// 物理面板 1280×720（16:9），`0x20` 回报的投屏画布为 960×400（2.4:1）。
+/// 四周由仪表固件绘制固定 HUD（顶部状态栏、底部里程/电量条、左右竖排图标带），
+/// **无法通过 z-order 覆盖**，只能让画面避开。实测可视窗口宽高比约 1.95（≈2:1），
+/// 上下两条带比左右两条厚，因此用四边独立留白（`YadeaInsets`）而不是统一留白。
 ///
 /// 画面按「等比完整」缩放，绝不拉伸变形、绝不裁掉图标；四周留出的黑边正好
-/// 落在 HUD 覆盖区。三档画布、适配方式与安全留白都可在运行时切换，无需重编译。
+/// 落在 HUD 覆盖区。画布档位、适配方式与四边留白都可在运行时切换，无需重编译。
 struct YadeaFraming: Equatable {
     /// 100 = 按当前适配方式的基准；< 100 继续缩小，> 100 放大（contain 下放大仍不裁切安全框外内容）。
     var scalePercent: Int = 100
     /// -100 贴顶、0 居中、100 贴底。
     var verticalPercent: Int = 0
-    /// 出图画布预设。默认取仪表 0x20 回报（实测 960×400），协议兼容最稳；
-    /// 2:1 与 16:9 两档作为实机对比档位保留，可在设置里实时切换。
-    var canvasMode: YadeaCanvasMode = .negotiated
+    /// 出图画布预设。默认 2:1（实测可视窗口约 1.95:1，最贴合），
+    /// 也可切回 `0x20` 回报的 960×400 或物理 1280×720。
+    var canvasMode: YadeaCanvasMode = .twoToOne
     /// 默认等比完整（不裁切），避免实拍里图标被切掉一半。
     var fitMode: YadeaFitMode = .contain
-    /// 四边各让出的百分比，用于避开仪表 HUD 遮挡；实机默认 8%。
-    var safeInsetPercent: Int = 8
+    /// 四边独立留白，用于避开仪表 HUD 遮挡；默认上 12% / 下 12% / 左右 5%。
+    var insets = YadeaInsets()
 
     static let scaleRange = 60...150
     static let verticalRange = -100...100
-    static let safeInsetRange = 0...25
+    static let safeInsetRange = YadeaInsets.range
 
     var scaleFactor: CGFloat { CGFloat(scalePercent) / 100 }
     /// 0…1：0 偏一侧、0.5 居中、1 偏另一侧。
@@ -487,7 +488,8 @@ final class YadeaOutput {
             let zoom = framing.scalePercent == 100 ? "" : " · 缩放 \(framing.scalePercent)%"
             let size = canvasSize
             let fit = framing.fitMode == .contain ? "等比完整" : "铺满裁切"
-            report("正在投屏 · \(size.width)×\(size.height)（\(fit) · 留白 \(framing.safeInsetPercent)%）· JPEG\(zoom)")
+            let inset = framing.insets
+            report("正在投屏 · \(size.width)×\(size.height)（\(fit) · 留白 上\(inset.top)% 下\(inset.bottom)% 左右\(inset.left)%）· JPEG\(zoom)")
             onLog(framingSummary(size: size))
         }
 
@@ -503,8 +505,10 @@ final class YadeaOutput {
             let fit = framing.fitMode == .contain ? "等比完整" : "铺满裁切"
             let vertical = framing.verticalPercent == 0 ? "居中"
                 : (framing.verticalPercent < 0 ? "偏上 \(framing.verticalPercent)" : "偏下 \(framing.verticalPercent)")
+            let i = framing.insets
             return "雅迪取景：画布 \(size.width)×\(size.height)（\(canvas)）· \(fit)"
-                + " · 留白 \(framing.safeInsetPercent)% · 缩放 \(framing.scalePercent)% · \(vertical)"
+                + " · 留白 上\(i.top)% 下\(i.bottom)% 左\(i.left)% 右\(i.right)%"
+                + " · 缩放 \(framing.scalePercent)% · \(vertical)"
         }
 
         private func runFrameAndHeartbeat(now: Double) {
@@ -612,7 +616,7 @@ final class YadeaOutput {
             let g = YadeaProtocol.fitGeometry(
                 sourceWidth: Double(extent.width), sourceHeight: Double(extent.height),
                 canvasWidth: Double(width), canvasHeight: Double(height),
-                insetPercent: Double(framing.safeInsetPercent) / 100,
+                insets: framing.insets,
                 fitMode: framing.fitMode,
                 scaleFactor: Double(framing.scaleFactor),
                 bias: Double(framing.bias))

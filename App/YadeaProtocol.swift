@@ -22,6 +22,30 @@ enum YadeaFitMode: Int {
     case cover = 1
 }
 
+/// 四边独立安全边距（百分比）。车机 HUD 不是均匀一圈：上下两条信息带明显比
+/// 左右图标带厚，用统一留白会一边浪费、一边仍被遮住，所以四边分开设。
+struct YadeaInsets: Equatable {
+    var top: Int = 12
+    var bottom: Int = 12
+    var left: Int = 5
+    var right: Int = 5
+
+    static let range = 0...30
+
+    var uniformPercent: Int { (top + bottom + left + right) / 4 }
+
+    static func uniform(_ percent: Int) -> YadeaInsets {
+        YadeaInsets(top: percent, bottom: percent, left: percent, right: percent)
+    }
+
+    /// 左右合计、上下合计都不能吃满画布，否则安全框会变成 0。
+    var isSane: Bool {
+        YadeaInsets.range.contains(top) && YadeaInsets.range.contains(bottom)
+            && YadeaInsets.range.contains(left) && YadeaInsets.range.contains(right)
+            && left + right <= 80 && top + bottom <= 80
+    }
+}
+
 /// 纯数学取景结果，不依赖 UIKit，便于在本机单测里验证「等比例」。
 /// 坐标采用 CIImage 的左下原点。
 struct YadeaFitGeometry: Equatable {
@@ -242,24 +266,30 @@ enum YadeaProtocol {
         }
     }
 
-    /// 等比取景：先按「四周留白」算出安全框（让开仪表 HUD），再把源画面
+    /// 等比取景：先按「四边独立留白」算出安全框（让开仪表 HUD），再把源画面
     /// 等比缩放后居中放进去。contain 保证整帧可见且不裁切；cover 填满安全框
     /// 并裁掉溢出。返回的 scale 与平移量直接用于 CGAffineTransform。
     ///
-    /// - insetPercent: 四边各让出的比例（0…0.35），例如 0.08 表示四周各留 8%。
+    /// - insets: 四边各让出的百分比（0…30），上下可以比左右厚。
     /// - scaleFactor: 用户缩放滑块（1.0 = 100%）。
     /// - bias: 0…1，垂直方向分配富余/溢出的比例。CIImage 为左下原点，
     ///   这里统一为 `bias=0 贴顶 / 0.5 居中 / bias=1 贴底`，与设置页
     ///   「-100 贴顶、0 居中、100 贴底」的滑块标签一致。
     static func fitGeometry(sourceWidth: Double, sourceHeight: Double,
                             canvasWidth: Double, canvasHeight: Double,
-                            insetPercent: Double, fitMode: YadeaFitMode,
+                            insets: YadeaInsets, fitMode: YadeaFitMode,
                             scaleFactor: Double, bias: Double) -> YadeaFitGeometry {
         let sw = max(sourceWidth, 1), sh = max(sourceHeight, 1)
         let w = max(canvasWidth, 1), h = max(canvasHeight, 1)
-        let inset = min(max(insetPercent, 0), 0.35)
-        let safeW = w * (1 - 2 * inset), safeH = h * (1 - 2 * inset)
-        let safeX = (w - safeW) / 2, safeY = (h - safeH) / 2
+        let top = Double(min(max(insets.top, 0), 30)) / 100
+        let bottom = Double(min(max(insets.bottom, 0), 30)) / 100
+        let left = Double(min(max(insets.left, 0), 30)) / 100
+        let right = Double(min(max(insets.right, 0), 30)) / 100
+        // 留白合计上限 80%，保证安全框不会变成 0 宽/高。
+        let safeX = w * min(left, 0.4)
+        let safeW = max(w * (1 - min(left, 0.4) - min(right, 0.4)), 1)
+        let safeY = h * min(bottom, 0.4)
+        let safeH = max(h * (1 - min(top, 0.4) - min(bottom, 0.4)), 1)
         let base = fitMode == .cover
             ? max(safeW / sw, safeH / sh)
             : min(safeW / sw, safeH / sh)

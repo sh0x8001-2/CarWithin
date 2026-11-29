@@ -23362,7 +23362,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start projection first, then press a handlebar key. The frames captured from the dashboard appear here automatically; tap Choose and pick one — no need to copy hex by hand. You can also use Manual input."
+            "value" : "Start projection, then press a handlebar key. The frames captured from the dashboard (or over BLE) show up here automatically — tap Choose and pick one, no hex copying. Manual input is also available."
           }
         },
         "zh-Hans" : {
@@ -23607,6 +23607,380 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深链：已在运行，忽略重复的启动请求"
+          }
+        }
+      }
+    },
+    "车机窗口适配" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vehicle window fit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车机窗口适配"
+          }
+        }
+      }
+    },
+    "车机四周是仪表固件绘制的固定 HUD，无法被画面覆盖，只能让画面避开。实测可视窗口约 2:1、上下带比左右厚，所以四边分开调：先选「2:1」画布 + 「等比完整」，再按上下左右逐边收紧，直到画面刚好贴住可视区、且图标不被切。拖动即时生效。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The area around the screen is firmware-drawn HUD that cannot be covered by the picture, so the picture must avoid it. The measured visible window is about 2:1 and the top/bottom bars are thicker than the sides, hence per-edge insets: pick the 2:1 canvas with Fit (whole frame), then tighten each edge until the picture sits inside the window without cutting icons. Applies live."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车机四周是仪表固件绘制的固定 HUD，无法被画面覆盖，只能让画面避开。实测可视窗口约 2:1、上下带比左右厚，所以四边分开调：先选「2:1」画布 + 「等比完整」，再按上下左右逐边收紧，直到画面刚好贴住可视区、且图标不被切。拖动即时生效。"
+          }
+        }
+      }
+    },
+    "上边留白" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top margin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上边留白"
+          }
+        }
+      }
+    },
+    "下边留白" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bottom margin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下边留白"
+          }
+        }
+      }
+    },
+    "左边留白" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left margin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左边留白"
+          }
+        }
+      }
+    },
+    "右边留白" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right margin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右边留白"
+          }
+        }
+      }
+    },
+    "雅迪画面缩放、上下偏移或四边留白超出范围。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea zoom, vertical offset or edge margins are out of range."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪画面缩放、上下偏移或四边留白超出范围。"
+          }
+        }
+      }
+    },
+    "蓝牙按键：正在查找仪表（名字以 YD 开头或带 0x1812 HID 服务）…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: looking for the dashboard (name starting with YD, or advertising the 0x1812 HID service)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：正在查找仪表（名字以 YD 开头或带 0x1812 HID 服务）…"
+          }
+        }
+      }
+    },
+    "蓝牙按键：找到仪表 {1} · 信号 {2} · 广播服务 {3}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: found dashboard {1} · signal {2} · advertised services {3}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：找到仪表 {1} · 信号 {2} · 广播服务 {3}"
+          }
+        }
+      }
+    },
+    "蓝牙按键：已连接 {1}，读取服务…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: connected to {1}, reading services…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：已连接 {1}，读取服务…"
+          }
+        }
+      }
+    },
+    "蓝牙按键：连接 {1} 失败：{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: failed to connect to {1}: {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：连接 {1} 失败：{2}"
+          }
+        }
+      }
+    },
+    "蓝牙按键：{1} 已断开：{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: {1} disconnected: {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：{1} 已断开：{2}"
+          }
+        }
+      }
+    },
+    "蓝牙按键：{1} 没有可读服务。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: {1} exposes no readable services."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：{1} 没有可读服务。"
+          }
+        }
+      }
+    },
+    "蓝牙按键：订阅 {1}{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: subscribed {1}{2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：订阅 {1}{2}"
+          }
+        }
+      }
+    },
+    "蓝牙按键：订阅失败 {1}：{2}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: subscribe failed {1}: {2}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：订阅失败 {1}：{2}"
+          }
+        }
+      }
+    },
+    "蓝牙按键：收到 {1}（{2}）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: received {1} ({2})"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：收到 {1}（{2}）"
+          }
+        }
+      }
+    },
+    "（HID 报告）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(HID report)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（HID 报告）"
+          }
+        }
+      }
+    },
+    "蓝牙按键：App 没有蓝牙权限，请到系统设置里允许。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: no Bluetooth permission; allow it in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：App 没有蓝牙权限，请到系统设置里允许。"
+          }
+        }
+      }
+    },
+    "蓝牙按键：系统蓝牙未打开。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: Bluetooth is off."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：系统蓝牙未打开。"
+          }
+        }
+      }
+    },
+    "蓝牙按键：本机不支持蓝牙。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys: this device does not support Bluetooth."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键：本机不支持蓝牙。"
+          }
+        }
+      }
+    },
+    "还没有捕获到按键：确认「蓝牙按键（BLE）」已打开，启动投屏后再按一下车把" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No keys captured yet — make sure \"BLE keys\" is on, then start projection and press a handlebar key"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有捕获到按键：确认「蓝牙按键（BLE）」已打开，启动投屏后再按一下车把"
+          }
+        }
+      }
+    },
+    "蓝牙按键（BLE）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE keys"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蓝牙按键（BLE）"
           }
         }
       }

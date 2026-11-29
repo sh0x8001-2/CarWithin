@@ -149,56 +149,66 @@ struct YadeaProtocolSmoke {
         expect(YadeaFitMode(rawValue: 0) == .contain && YadeaFitMode(rawValue: 1) == .cover &&
                YadeaFitMode(rawValue: 2) == nil, "fit mode raw values stable")
 
-        // MARK: 6c. 等比取景几何（纯数学，验证「不拉伸 / 不裁图标 / 让开 HUD」）
+        // MARK: 6c. 等比取景几何（纯数学，验证「不拉伸 / 不裁图标 / 四边避开 HUD」）
         func near(_ a: Double, _ b: Double, _ eps: Double = 1e-6) -> Bool { abs(a - b) < eps }
-        // 16:9 CarPlay 源画面 → 960×400 画布，四周留白 8%，等比完整，居中。
+        // 16:9 CarPlay 源画面 → 2:1 画布（960×480），上下各 12%、左右各 5%，等比完整。
+        let realInsets = YadeaInsets(top: 12, bottom: 12, left: 5, right: 5)
         let contain = YadeaProtocol.fitGeometry(
-            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0.08, fitMode: .contain, scaleFactor: 1, bias: 0.5)
-        expect(near(contain.safeWidth, 960 * 0.84) && near(contain.safeHeight, 400 * 0.84),
-               "safe box = canvas minus 8% on each side")
-        expect(near(contain.safeX, (960 - 960 * 0.84) / 2) && near(contain.safeY, (400 - 400 * 0.84) / 2),
-               "safe box is centred")
-        expect(near(contain.scale, 336.0 / 720.0), "contain uses min scale (height-bound)")
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 480,
+            insets: realInsets, fitMode: .contain, scaleFactor: 1, bias: 0.5)
+        expect(near(contain.safeX, 48) && near(contain.safeWidth, 864),
+               "left/right insets are independent (5% each on 960)")
+        expect(near(contain.safeY, 57.6) && near(contain.safeHeight, 364.8),
+               "top/bottom insets are thicker (12% each on 480)")
+        expect(near(contain.scale, 364.8 / 720.0), "contain uses min scale (height-bound)")
         let dw = 1280 * contain.scale, dh = 720 * contain.scale
         expect(near(dw / dh, 1280.0 / 720.0), "source aspect ratio preserved (no stretch)")
         expect(contain.x >= contain.safeX - 1e-6 && contain.y >= contain.safeY - 1e-6 &&
                contain.x + dw <= contain.safeX + contain.safeWidth + 1e-6 &&
                contain.y + dh <= contain.safeY + contain.safeHeight + 1e-6,
                "contain: whole frame inside safe box (no icon cropped)")
-        // 铺满裁切：填满安全框，垂直方向溢出（旧版行为）。
+        // 四边可以完全不同：左右 0、上下 20%。
+        let lopsided = YadeaProtocol.fitGeometry(
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 480,
+            insets: YadeaInsets(top: 20, bottom: 20, left: 0, right: 0),
+            fitMode: .contain, scaleFactor: 1, bias: 0.5)
+        expect(near(lopsided.safeX, 0) && near(lopsided.safeWidth, 960),
+               "zero left/right inset uses full width")
+        expect(near(lopsided.safeHeight, 480 * 0.6), "top/bottom 20% leaves 60% height")
+        // 铺满裁切：填满安全框，垂直方向溢出（可切换的对比档）。
         let cover = YadeaProtocol.fitGeometry(
-            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0.08, fitMode: .cover, scaleFactor: 1, bias: 0.5)
-        expect(near(cover.scale, 806.4 / 1280.0), "cover uses max scale (width-bound)")
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 480,
+            insets: YadeaInsets.uniform(8), fitMode: .cover, scaleFactor: 1, bias: 0.5)
         expect(720 * cover.scale > cover.safeHeight, "cover overflows safe box vertically")
         expect(near(1280 * cover.scale / (720 * cover.scale), 1280.0 / 720.0), "cover also preserves aspect")
-        // 留白上限 35%，超出要夹住，避免把画面压成 0。
+        // 单边上限 40%、合计上限 80%，超出要夹住，避免安全框变成 0。
         let clamped = YadeaProtocol.fitGeometry(
-            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0.9, fitMode: .contain, scaleFactor: 1, bias: 0.5)
-        expect(near(clamped.safeWidth, 960 * 0.3) && near(clamped.safeHeight, 400 * 0.3),
-               "inset clamped to 0.35")
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 480,
+            insets: YadeaInsets(top: 90, bottom: 90, left: 90, right: 90),
+            fitMode: .contain, scaleFactor: 1, bias: 0.5)
+        expect(near(clamped.safeWidth, 960 * 0.4) && near(clamped.safeHeight, 480 * 0.4),
+               "insets clamp to 30% per edge")
+        expect(YadeaInsets.uniform(8).isSane && !YadeaInsets(top: 50, bottom: 50, left: 0, right: 0).isSane,
+               "isSane rejects top+bottom > 80")
         // 缩放滑块线性放大；bias 在 contain 的富余空间里分配上下位置。
-        // 无留白时 1280×720 → 960×400 由高度定标（400/720），缩放滑块线性放大。
         let zoomed = YadeaProtocol.fitGeometry(
-            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0, fitMode: .contain, scaleFactor: 1.5, bias: 0.5)
-        expect(near(zoomed.scale, (400.0 / 720.0) * 1.5), "scaleFactor multiplies base scale")
+            sourceWidth: 1280, sourceHeight: 720, canvasWidth: 960, canvasHeight: 480,
+            insets: YadeaInsets.uniform(0), fitMode: .contain, scaleFactor: 1.5, bias: 0.5)
+        expect(near(zoomed.scale, (480.0 / 720.0) * 1.5), "scaleFactor multiplies base scale")
         // 源 1280×400 → 画布 960×400：base = 0.75，缩放后高 300，垂直富余 100。
         // bias=0 贴顶（y=100）、bias=1 贴底（y=0），与设置页标签一致。
         let bias0 = YadeaProtocol.fitGeometry(
             sourceWidth: 1280, sourceHeight: 400, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0, fitMode: .contain, scaleFactor: 1, bias: 0)
+            insets: YadeaInsets.uniform(0), fitMode: .contain, scaleFactor: 1, bias: 0)
         let bias1 = YadeaProtocol.fitGeometry(
             sourceWidth: 1280, sourceHeight: 400, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0, fitMode: .contain, scaleFactor: 1, bias: 1)
+            insets: YadeaInsets.uniform(0), fitMode: .contain, scaleFactor: 1, bias: 1)
         expect(near(bias0.scale, 0.75) && near(bias0.y, 100) && near(bias1.y, 0),
                "bias 0 = top, bias 1 = bottom (CIImage lower-left origin)")
         // bias 越界要夹住，避免把画面推出画布。
         let biasClamp = YadeaProtocol.fitGeometry(
             sourceWidth: 1280, sourceHeight: 400, canvasWidth: 960, canvasHeight: 400,
-            insetPercent: 0, fitMode: .contain, scaleFactor: 1, bias: 9)
+            insets: YadeaInsets.uniform(0), fitMode: .contain, scaleFactor: 1, bias: 9)
         expect(near(biasClamp.y, 0), "bias clamped to 0...1")
 
         // MARK: 7. 按键映射
@@ -214,6 +224,17 @@ struct YadeaProtocolSmoke {
         expect(keyMap.match(type: 0x25, payload: [0x01]) == .select, "match second action")
         expect(keyMap.match(type: 0x1A, payload: [0x02]) == nil, "no partial match")
         expect(YadeaKeyMap(raw: [:]).isEmpty, "empty raw -> empty map")
+        // BLE 按键：车把按键实测走蓝牙 HID（仪表广播 0x1812），token 形如 `BLE 00 04`。
+        expect(YadeaKeyMap.isBLEToken("BLE 00 04") && !YadeaKeyMap.isBLEToken("25 00"),
+               "BLE token detection")
+        expect(YadeaKeyMap.normalizeBLEToken(" ble  00   04 ") == "BLE 00 04", "BLE token normalised")
+        let bleMap = YadeaKeyMap(raw: ["down": "BLE 00 04", "up": "ble 00  02", "select": "25 01"])
+        expect(!bleMap.isEmpty, "mixed map not empty")
+        expect(bleMap.matchBLE(token: "BLE 00 04") == .down, "BLE token matches down")
+        expect(bleMap.matchBLE(token: "BLE 00 02") == .up, "BLE token matches up (case/space tolerant)")
+        expect(bleMap.matchBLE(token: "BLE 00 09") == nil, "unknown BLE token not matched")
+        expect(bleMap.match(type: 0x25, payload: [0x01]) == .select, "TCP pattern still works alongside BLE")
+        expect(bleMap.matchBLE(token: "25 01") == nil, "TCP pattern is not treated as BLE token")
         expect(YadeaKeyMap.token(type: 0x1A, payload: [0x01, 0x00]) == "1A 01 00", "token hex string")
         expect(YadeaKeyAction.allCases.count == 7, "seven key actions")
         expect(YadeaKeyAction.up.storageKey == "yadeaKey.up", "storage key")

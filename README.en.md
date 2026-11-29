@@ -151,13 +151,13 @@ The default is therefore **Fit (whole frame)**: the entire CarPlay frame is scal
 
 | Option | Values | Notes |
 |---|---|---|
-| Output canvas | `0x20 960x400` (default) / `2:1 960x480` / `1280x720` | Default follows the dashboard report; the other two compare the recommended 2:1 ratio and the physical resolution |
+| Output canvas | `2:1 960x480` (default) / `0x20 960x400` / `1280x720` | Measured visible window is about 1.95:1, so 2:1 fits best; the other two remain for comparison |
 | Fit mode | `Fit (whole frame)` (default) / `Fill (crop)` | The old `max` aspect-fill squeezed a 16:9 frame into a 2.4:1 canvas and cropped ~70 px off top and bottom — exactly why half the icons were cut off in the photo |
-| Safe margin | 0–25%, default 8% | Raise if the HUD still covers content, lower for a larger picture |
+| Per-edge margins | top 12% / bottom 12% / left 5% / right 5% (each 0–30%) | Top/bottom HUD is thicker than the sides, so each edge is set separately; raise the edge that still covers content |
 
 The Zoom and Vertical position sliders still fine-tune, live. Suggested on-vehicle order: default `0x20 960x400 + Fit + 8% margin`, then `2:1 960x480`, then `1280x720`, switching back to `Fill (crop)` only for comparison.
 
-Join the dashboard Wi-Fi hotspot (named like `AP YD...`) on the iPhone, **fully quit the YADEA Smart app first** (it occupies TCP 8888), select "Yadea 6-inch" under Current output, verify the dashboard IP in Output settings (blank uses the subnet gateway `.1`; the Android build commonly uses `192.168.7.1`), open projection on the dashboard, then start local CarPlay. Handlebar keys no longer need hand-copied hex: press a key while projecting and each action under "Dashboard keys (optional)" offers a Choose menu listing the captured uplink frames — tap one to bind it (manual entry and per-item clearing are also available), effective immediately; the "Bluetooth key diagnostics" switch is off by default. Logs are at Settings → Support → Diagnostics & experiments → Diagnostic info → Logs, or use "Export diagnostic log" to pull `Documents/Diagnostics/current.log`.
+Join the dashboard Wi-Fi hotspot (named like `AP YD...`) on the iPhone, **fully quit the YADEA Smart app first** (it occupies TCP 8888), select "Yadea 6-inch" under Current output, verify the dashboard IP in Output settings (blank uses the subnet gateway `.1`; the Android build commonly uses `192.168.7.1`), open projection on the dashboard, then start local CarPlay. Handlebar keys no longer need hand-copied hex: press a key while projecting and each action under "Dashboard keys (optional)" offers a Choose menu listing the captured keys — tap one to bind it (manual entry and per-item clearing are also available), effective immediately. Measured on the vehicle, keys travel over **BLE HID** (the dashboard advertises `0x1812`) rather than TCP 8888, so the "BLE keys" switch defaults to on and only connects to `YD…` devices. Logs are at Settings → Support → Diagnostics & experiments → Diagnostic info → Logs, or use "Export diagnostic log" to pull `Documents/Diagnostics/current.log`.
 
 Audio stays on the iPhone or Bluetooth and touch is handled on the phone. Frame layout, command bytes, CRC16, chunk format, verification scope and known differences are documented in [Yadea 6-inch adaptation](docs/雅迪6寸屏适配-20261128.md).
 
